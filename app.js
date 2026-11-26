@@ -83,7 +83,6 @@ function renderSidebar() {
     { page: "overview", href: `${root}index.html`, icon: "⌂", label: "Overview" },
     { page: "students", href: `${root}admin/students.html`, icon: "♙", label: "Students" },
     { page: "teacher-sheets", href: `${root}teachers/class-lists.html`, icon: "▤", label: "Teacher sheets" },
-    { page: "score-entry", href: `${root}score-entry.html`, icon: "＋", label: "Quick score entry" },
     { page: "records", href: `${root}records.html`, icon: "▧", label: "Score records" },
     { page: "departments", href: `${root}departments.html`, icon: "◫", label: "Departments" },
     { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Terminal reports" }
@@ -109,12 +108,6 @@ function renderSidebar() {
 
 function updateDepartmentSelects() {
   const departments = getDepartments();
-  const scoreSelect = document.getElementById("score-department");
-  if (scoreSelect) {
-    scoreSelect.innerHTML = `<option value="">Choose a department</option>${departments.map(department =>
-      `<option value="${escapeHTML(department)}">${escapeHTML(department)}</option>`
-    ).join("")}`;
-  }
   const filter = document.getElementById("record-department");
   if (filter) {
     const selected = filter.value;
@@ -147,7 +140,7 @@ function renderOverview() {
         <tr><td><div class="student-cell"><span class="student-avatar">${escapeHTML(record.studentName.trim().charAt(0).toUpperCase())}</span><span><strong>${escapeHTML(record.studentName)}</strong><small>${escapeHTML(record.studentId)}</small></span></div></td>
         <td>${escapeHTML(record.department)}</td><td>${escapeHTML(record.className)}</td><td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td></tr>
       `).join("")}</tbody>
-    </table></div>` : emptyState("No score entries yet", "Once a teacher adds student scores, the latest entries will show here.", '<a class="text-link" href="score-entry.html" target="_self">Enter the first scores →</a>');
+    </table></div>    ` : emptyState("No score entries yet", "Once a teacher adds student scores, the latest entries will show here.", '<a class="text-link" href="teachers/class-lists.html" target="_self">Open teacher sheets →</a>');
 
   document.getElementById("department-summary").innerHTML = departments.length ? departments.map((department, index) => {
     const count = records.filter(record => record.department === department).length;
@@ -211,60 +204,6 @@ function setupDepartmentForm() {
   });
 }
 
-function setupScoreForm() {
-  const form = document.getElementById("score-form");
-  if (!form) return;
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    const data = new FormData(form);
-    const scores = {};
-    for (const component of COMPONENTS) {
-      const score = Number(data.get(component.key));
-      if (!Number.isFinite(score) || score < 0 || score > 100) {
-        const message = document.getElementById("form-message");
-        message.textContent = `${component.label} must be a number from 0 to 100.`;
-        message.className = "form-message error";
-        return;
-      }
-      scores[component.key] = score;
-    }
-    const record = {
-      id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-      studentName: data.get("studentName").toString().trim(),
-      studentId: data.get("studentId").toString().trim(),
-      className: data.get("className").toString().trim(),
-      department: data.get("department").toString(),
-      term: data.get("term").toString().trim(),
-      ...scores,
-      createdAt: new Date().toISOString()
-    };
-    const message = document.getElementById("form-message");
-    if (!record.studentName || !record.studentId || !record.className || !record.department || !record.term) {
-      message.textContent = "Complete all student details before saving.";
-      message.className = "form-message error";
-      return;
-    }
-    if (!getDepartments().includes(record.department)) {
-      message.textContent = "Choose a valid department. Add it on the Departments page if it is missing.";
-      message.className = "form-message error";
-      return;
-    }
-    if (!writeStorage(STORAGE_KEYS.records, [...getRecords(), record])) {
-      message.textContent = "Could not save the score entry. Check browser storage and try again.";
-      message.className = "form-message error";
-      return;
-    }
-    form.reset();
-    message.textContent = "Score entry saved successfully.";
-    message.className = "form-message success";
-  });
-  form.addEventListener("reset", () => {
-    const message = document.getElementById("form-message");
-    message.textContent = "";
-    message.className = "form-message";
-  });
-}
-
 function renderRecords() {
   const target = document.getElementById("records-table");
   if (!target) return;
@@ -289,7 +228,7 @@ function renderRecords() {
         </tr>`).join("")}</tbody>
     </table></div>
     <p class="table-footnote">Showing ${records.length} ${records.length === 1 ? "record" : "records"} · Average is calculated across the four components.</p>
-  ` : emptyState(search || department ? "No matching records" : "No score entries yet", search || department ? "Try a different search or department filter." : "Score entries added by teachers will appear here.", !search && !department ? '<a class="text-link" href="score-entry.html" target="_self">Enter scores →</a>' : "");
+  ` : emptyState(search || department ? "No matching records" : "No score entries yet", search || department ? "Try a different search or department filter." : "Score entries added by teachers will appear here.", !search && !department ? '<a class="text-link" href="teachers/class-lists.html" target="_self">Open teacher sheets →</a>' : "");
 }
 
 function setupRecords() {
@@ -487,7 +426,6 @@ document.addEventListener("DOMContentLoaded", () => {
   getDepartments();
   updateDepartmentSelects();
   setupDepartmentForm();
-  setupScoreForm();
   setupRecords();
   setupReportExport();
   setupStudents();
