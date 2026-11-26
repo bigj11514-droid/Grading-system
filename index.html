@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Overview · Classmark</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="overview">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">YOUR SCHOOL, AT A GLANCE</p>
+          <h1>Overview</h1>
+          <p class="page-subtitle">A clear view of student assessment progress.</p>
+        </div>
+        <a class="button button-primary" href="score-entry.html" target="_self">＋ <span>Enter scores</span></a>
+      </header>
+
+      <section class="stat-grid" aria-label="School assessment summary">
+        <article class="stat-card">
+          <div class="stat-icon icon-violet">▤</div>
+          <p class="stat-label">Score entries</p>
+          <p class="stat-value" id="stat-entries">0</p>
+          <p class="stat-note">Recorded assessments</p>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon icon-blue">⌂</div>
+          <p class="stat-label">Departments</p>
+          <p class="stat-value" id="stat-departments">0</p>
+          <p class="stat-note">Available for score entry</p>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon icon-green">◎</div>
+          <p class="stat-label">Students registered</p>
+          <p class="stat-value" id="stat-students">0</p>
+          <p class="stat-note">In the school register</p>
+        </article>
+        <article class="stat-card">
+          <div class="stat-icon icon-amber">↗</div>
+          <p class="stat-label">Average score</p>
+          <p class="stat-value" id="stat-average">—</p>
+          <p class="stat-note">Mean across four assessments</p>
+        </article>
+      </section>
+
+      <section class="content-grid">
+        <article class="panel panel-wide">
+          <div class="panel-heading">
+            <div>
+              <h2>Recent score entries</h2>
+              <p class="panel-subtitle">The latest student assessments added by teachers.</p>
+            </div>
+            <a class="text-link" href="records.html" target="_self">View all <span aria-hidden="true">→</span></a>
+          </div>
+          <div id="recent-records"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>By department</h2>
+              <p class="panel-subtitle">Assessment coverage so far.</p>
+            </div>
+          </div>
+          <div id="department-summary"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

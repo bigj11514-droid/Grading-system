@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teacher class sheets · Classmark</title>
+  <link rel="stylesheet" href="../styles.css">
+  <script src="../app.js" defer></script>
+</head>
+<body data-page="teacher-sheets">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <header class="page-header">
+        <div><p class="eyebrow">TEACHER WORKSPACE</p><h1>Class score sheets</h1><p class="page-subtitle">Choose a class and subject, enter marks, or print a class list for paper marking.</p></div>
+        <button class="button button-secondary no-print" type="button" onclick="window.print()" target="_self">⎙ <span>Print class list</span></button>
+      </header>
+      <section class="panel no-print">
+        <div class="sheet-filters">
+          <label class="field"><span>Class</span><select id="sheet-class" required><option value="">Choose class</option></select></label>
+          <label class="field"><span>Subject</span><select id="sheet-subject" required><option value="">Choose subject</option></select></label>
+          <label class="field"><span>Academic term</span><input id="sheet-term" maxlength="60" placeholder="e.g. Term 1, 2026"></label>
+        </div>
+      </section>
+      <form id="class-sheet-form" class="panel sheet-panel">
+        <div class="panel-heading"><div><h2>Student list and marks</h2><p class="panel-subtitle">Enter all four scores for a student, or leave all four blank until marked.</p></div></div>
+        <div id="class-sheet"></div>
+        <p class="form-message" id="sheet-message" role="status" aria-live="polite"></p>
+        <div class="form-actions no-print"><button class="button button-primary" id="save-sheet" type="submit">Save class scores</button></div>
+      </form>
+    </main>
+  </div>
+</body>
+</html>

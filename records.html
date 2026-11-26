@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Score records · Classmark</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="records">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">STUDENT ASSESSMENTS</p>
+          <h1>Score records</h1>
+          <p class="page-subtitle">Search and review saved student assessment scores.</p>
+        </div>
+        <a class="button button-primary" href="score-entry.html" target="_self">＋ <span>Enter scores</span></a>
+      </header>
+      <section class="panel">
+        <div class="toolbar">
+          <label class="search-field">
+            <span class="sr-only">Search by student name, ID, or class</span>
+            <span aria-hidden="true">⌕</span>
+            <input id="record-search" type="search" placeholder="Search student, ID or class">
+          </label>
+          <label class="filter-field">
+            <span class="sr-only">Filter by department</span>
+            <select id="record-department">
+              <option value="">All departments</option>
+            </select>
+          </label>
+        </div>
+        <div id="records-table"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

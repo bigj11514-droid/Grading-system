@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terminal reports · Classmark</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="reports">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <header class="page-header">
+        <div><p class="eyebrow">STUDENT PERFORMANCE</p><h1>Terminal reports</h1><p class="page-subtitle">View student results and rank the top three in subjects, classes and the whole school.</p></div>
+        <button class="button button-secondary" id="export-report" type="button">↓ <span>Export CSV</span></button>
+      </header>
+      <section class="panel report-filters">
+        <label class="field"><span>Academic term</span><select id="report-term"><option value="">All terms</option></select></label>
+        <label class="field"><span>Student report</span><select id="report-student"><option value="">Choose a student</option></select></label>
+      </section>
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Student terminal report</h2><p class="panel-subtitle">Subject marks and overall average for the selected term.</p></div><button class="button button-secondary no-print" type="button" onclick="window.print()" target="_self">Print report</button></div>
+        <div id="report-card"></div>
+      </section>
+      <section class="panel rankings-panel">
+        <div class="panel-heading"><div><h2>Top three rankings</h2><p class="panel-subtitle">Equal-weighted average of the four marks. Ties share the same score ordering.</p></div></div>
+        <div id="overall-rankings" class="rankings-grid"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Enter scores · Classmark</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="score-entry">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">ASSESSMENT MANAGEMENT</p>
+          <h1>Enter scores</h1>
+          <p class="page-subtitle">Add a student's marks for each assessment component.</p>
+        </div>
+      </header>
+
+      <section class="panel form-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Student assessment</h2>
+            <p class="panel-subtitle">Enter each score from 0 to 100. All fields are required.</p>
+          </div>
+          <span class="required-note"><span aria-hidden="true">*</span> Required</span>
+        </div>
+        <form id="score-form">
+          <div class="form-section">
+            <h3>Student details</h3>
+            <div class="form-grid">
+              <label class="field">
+                <span>Student name <span class="required">*</span></span>
+                <input name="studentName" autocomplete="name" maxlength="100" placeholder="e.g. Ama Mensah" required>
+              </label>
+              <label class="field">
+                <span>Student ID <span class="required">*</span></span>
+                <input name="studentId" maxlength="40" placeholder="e.g. STU-1042" required>
+              </label>
+              <label class="field">
+                <span>Class / year <span class="required">*</span></span>
+                <input name="className" maxlength="60" placeholder="e.g. Year 10 Blue" required>
+              </label>
+              <label class="field">
+                <span>Department <span class="required">*</span></span>
+                <select name="department" id="score-department" required>
+                  <option value="">Choose a department</option>
+                </select>
+                <small><a href="departments.html" target="_self">Manage departments</a></small>
+              </label>
+              <label class="field field-span">
+                <span>Academic term <span class="required">*</span></span>
+                <input name="term" maxlength="60" placeholder="e.g. Term 1, 2026" required>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="section-title-row">
+              <div>
+                <h3>Assessment scores</h3>
+                <p class="panel-subtitle">Use the same maximum score (100) for each component.</p>
+              </div>
+              <span class="score-scale">SCORE <span>/ 100</span></span>
+            </div>
+            <div class="form-grid score-grid">
+              <label class="field">
+                <span>Test 1 <span class="required">*</span></span>
+                <input name="test1" type="number" min="0" max="100" step="0.5" placeholder="0 – 100" required>
+              </label>
+              <label class="field">
+                <span>Test 2 <span class="required">*</span></span>
+                <input name="test2" type="number" min="0" max="100" step="0.5" placeholder="0 – 100" required>
+              </label>
+              <label class="field">
+                <span>Group work <span class="required">*</span></span>
+                <input name="groupWork" type="number" min="0" max="100" step="0.5" placeholder="0 – 100" required>
+              </label>
+              <label class="field">
+                <span>Project work <span class="required">*</span></span>
+                <input name="projectWork" type="number" min="0" max="100" step="0.5" placeholder="0 – 100" required>
+              </label>
+            </div>
+            <p class="form-message" id="form-message" role="status" aria-live="polite"></p>
+          </div>
+          <div class="form-actions">
+            <button class="button button-secondary" type="reset">Clear form</button>
+            <button class="button button-primary" type="submit">Save score entry <span aria-hidden="true">→</span></button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
