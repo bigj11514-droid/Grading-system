@@ -335,13 +335,8 @@ function setupStudents() {
     const data = new FormData(form);
     const name = data.get("name").toString().trim();
     const className = data.get("className").toString().trim();
-    const students = getStudents();
     const message = document.getElementById("student-message");
-    if (students.some(student => student.name.toLocaleLowerCase() === name.toLocaleLowerCase() && student.className.toLocaleLowerCase() === className.toLocaleLowerCase())) {
-      message.textContent = "That student is already registered in this class.";
-      message.className = "form-message error";
-      return;
-    }
+    const students = getStudents();
     const year = new Date().getFullYear();
     const sequence = students.reduce((max, student) => Math.max(max, Number(student.id.match(/^STU-\d{4}-(\d+)$/)?.[1]) || 0), 0) + 1;
     const student = { id: `STU-${year}-${String(sequence).padStart(4, "0")}`, name, className };
@@ -390,17 +385,18 @@ function setupTeacherSheets() {
     event.preventDefault();
     const inputs = [...table.querySelectorAll("input[data-student]")];
     const rosterIds = [...new Set(inputs.map(input => input.dataset.student))];
-    const nextRecords = getRecords().filter(record => !(rosterIds.includes(record.studentId) && record.department === subjectSelect.value && record.term === termInput.value.trim()));
+    let nextRecords = getRecords();
     const byStudent = new Map(rosterIds.map(id => [id, inputs.filter(input => input.dataset.student === id)]));
     for (const [id, fields] of byStudent) {
       const values = fields.map(field => field.value);
       if (values.every(value => value === "")) continue;
-      if (values.some(value => value === "" || Number(value) < 0 || Number(value) > 100)) {
+      if (values.some(value => value === "" || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100)) {
         document.getElementById("sheet-message").textContent = "Complete all four scores for each student with marks entered. Scores must be 0–100.";
         document.getElementById("sheet-message").className = "form-message error";
         return;
       }
       const student = getStudents().find(item => item.id === id);
+      nextRecords = nextRecords.filter(record => record.studentId !== id || record.department !== subjectSelect.value || record.term !== termInput.value.trim());
       nextRecords.push({
         id: `${id}-${subjectSelect.value}-${termInput.value.trim()}`,
         studentId: id, studentName: student.name, className: student.className,
