@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
-  <title>School Departments | Classmark</title>
-  <meta name="description" content="Manage departments and subjects for school assessment and teacher score entry.">
+  <title>Basic and JHS Subjects | Classmark</title>
+  <meta name="description" content="View and manage the Basic and JHS subjects available for school assessment and teacher score entry.">
   <meta name="robots" content="noindex,nofollow">
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
@@ -17,32 +17,36 @@
       <header class="page-header">
         <div>
           <p class="eyebrow">SCHOOL SETUP</p>
-          <h1>Departments</h1>
-          <p class="page-subtitle">Manage the departments teachers can select when entering marks.</p>
+          <h1>Subjects</h1>
+          <p class="page-subtitle">Basic and JHS subjects are grouped separately and shown to teachers by school level.</p>
         </div>
       </header>
       <section class="content-grid department-layout">
         <article class="panel">
           <div class="panel-heading">
             <div>
-              <h2>Add a department</h2>
-              <p class="panel-subtitle">Create a department for your school's score records.</p>
+              <h2>Add a subject</h2>
+              <p class="panel-subtitle">Add an extra subject to Basic or JHS.</p>
             </div>
           </div>
           <form id="department-form" class="inline-form">
             <label class="field">
-              <span>Department name</span>
-              <input name="departmentName" maxlength="60" placeholder="e.g. Languages" required>
+              <span>School level</span>
+              <select name="level" required><option value="">Choose level</option><option>Basic</option><option>JHS</option></select>
             </label>
-            <button class="button button-primary" type="submit">＋ Add department</button>
+            <label class="field">
+              <span>Subject name</span>
+              <input name="departmentName" maxlength="60" placeholder="e.g. French" required>
+            </label>
+            <button class="button button-primary" type="submit">＋ Add subject</button>
             <p class="form-message" id="department-message" role="status" aria-live="polite"></p>
           </form>
         </article>
         <article class="panel">
           <div class="panel-heading">
             <div>
-              <h2>Your departments</h2>
-              <p class="panel-subtitle">Departments are shared across score entry and reports.</p>
+              <h2>School subjects</h2>
+              <p class="panel-subtitle">Teachers see subjects for the selected school level.</p>
             </div>
             <span class="count-pill" id="department-count">0</span>
           </div>
