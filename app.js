@@ -1,7 +1,8 @@
 const STORAGE_KEYS = {
   departments: "classmark.departments",
   records: "classmark.records",
-  students: "classmark.students"
+  students: "classmark.students",
+  teacherName: "classmark.teacherName"
 };
 
 const DEFAULT_DEPARTMENTS = ["Mathematics", "English", "Science", "Social Studies"];
@@ -104,6 +105,60 @@ function renderSidebar() {
       <div class="teacher-avatar" aria-hidden="true">T</div>
       <div><strong>Teacher workspace</strong><small>School marking system</small></div>
     </div>`;
+}
+
+function setupTeacherProfile() {
+  const pageHeader = document.querySelector(".page-header");
+  if (!pageHeader) return;
+
+  pageHeader.insertAdjacentHTML("beforebegin", `
+    <div class="profile-bar">
+      <button class="profile-button" id="profile-button" type="button" aria-label="Edit teacher profile">
+        <span class="profile-icon" aria-hidden="true">♙</span>
+        <span id="profile-name"></span>
+      </button>
+    </div>
+    <dialog class="profile-dialog" id="profile-dialog">
+      <form id="profile-form">
+        <h2>Teacher profile</h2>
+        <p class="panel-subtitle">Your name is saved in this browser.</p>
+        <label class="field">Teacher name<input id="teacher-name-input" maxlength="80" autocomplete="name" required></label>
+        <p class="form-message error" id="profile-message" role="status"></p>
+        <div class="form-actions">
+          <button class="button button-secondary" id="profile-cancel" type="button">Cancel</button>
+          <button class="button button-primary" type="submit">Save name</button>
+        </div>
+      </form>
+    </dialog>`);
+
+  const dialog = document.getElementById("profile-dialog");
+  const input = document.getElementById("teacher-name-input");
+  const updateName = () => {
+    const name = readStorage(STORAGE_KEYS.teacherName, "");
+    document.getElementById("profile-name").textContent = name || "Set your name";
+  };
+  updateName();
+  document.getElementById("profile-button").addEventListener("click", () => {
+    input.value = readStorage(STORAGE_KEYS.teacherName, "");
+    document.getElementById("profile-message").textContent = "";
+    dialog.showModal();
+    input.focus();
+  });
+  document.getElementById("profile-cancel").addEventListener("click", () => dialog.close());
+  document.getElementById("profile-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const name = input.value.trim();
+    if (!name) {
+      document.getElementById("profile-message").textContent = "Enter your name before saving.";
+      return;
+    }
+    if (!writeStorage(STORAGE_KEYS.teacherName, name)) {
+      document.getElementById("profile-message").textContent = "Could not save your name. Check browser storage and try again.";
+      return;
+    }
+    updateName();
+    dialog.close();
+  });
 }
 
 function updateDepartmentSelects() {
@@ -419,6 +474,7 @@ function setupTeacherSheets() {
 
 document.addEventListener("DOMContentLoaded", () => {
   renderSidebar();
+  setupTeacherProfile();
   getDepartments();
   updateDepartmentSelects();
   setupDepartmentForm();

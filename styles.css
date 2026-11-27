@@ -147,6 +147,14 @@ tbody tr:last-child td { border-bottom: 0; }
 .rank-name small { margin-top: 3px; color: #9ba1ae; font-size: 9px; }
 .rank-list b { color: #308469; font-size: 10px; }
 .no-print { flex: 0 0 auto; }
+.profile-bar { display: flex; justify-content: flex-end; margin: -22px 0 18px; }
+.profile-button { display: flex; align-items: center; gap: 9px; padding: 5px 10px 5px 6px; color: var(--ink); background: white; border: 1px solid var(--line); border-radius: 24px; cursor: pointer; font-size: 12px; font-weight: 600; }
+.profile-icon { display: grid; width: 30px; height: 30px; place-items: center; color: var(--purple); background: #f0efff; border-radius: 50%; font-size: 17px; }
+.profile-dialog { width: min(390px, calc(100% - 32px)); padding: 22px; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; }
+.profile-dialog::backdrop { background: #1d243366; }
+.profile-dialog h2 { margin-bottom: 5px; }
+.profile-dialog .field { margin-top: 18px; }
+.profile-dialog .form-actions { margin-top: 18px; }
 
 @media (max-width: 1100px) {
   .sidebar { width: 215px; }
@@ -168,6 +176,7 @@ tbody tr:last-child td { border-bottom: 0; }
   .nav-icon { width: auto; font-size: 15px; }
   .main-content { margin-left: 0; padding: 27px 17px 40px; }
   .page-header { align-items: flex-start; }
+  .profile-bar { margin: -12px 0 18px; }
   .page-header > .button { min-height: 36px; padding: 0 11px; font-size: 11px; }
   .page-header > .button span { display: none; }
   .stat-grid { gap: 10px; }
