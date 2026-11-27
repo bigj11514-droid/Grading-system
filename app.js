@@ -120,9 +120,9 @@ function renderSidebar() {
     { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Terminal reports" }
   ];
   document.getElementById("sidebar").innerHTML = `
-    <a class="brand" href="${root}index.html" target="_self" aria-label="Classmark overview">
-      <span class="brand-mark">C</span>
-      <span class="brand-name">classmark<span>.</span><small>SCHOOL ASSESSMENTS</small></span>
+    <a class="brand" href="${root}index.html" target="_self" aria-label="Y_Cohde Academy overview">
+      <span class="brand-mark" aria-hidden="true">YC</span>
+      <span class="brand-name">Y_Cohde Academy<small>Strength, minds and objectives</small></span>
     </a>
     <div class="nav-caption">WORKSPACE</div>
     <nav class="side-nav" aria-label="Main navigation">

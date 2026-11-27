@@ -20,10 +20,9 @@ button, a, input, select { outline-color: #9c92ee; }
 .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 2; display: flex; width: 248px; flex-direction: column; padding: 27px 17px 18px; background: var(--surface); border-right: 1px solid var(--line); }
 .brand, .sidebar-footer, .nav-link { display: flex; align-items: center; }
 .brand { gap: 11px; padding: 0 8px; }
-.brand-mark { display: grid; width: 39px; height: 39px; place-items: center; color: white; background: var(--purple); border-radius: 12px; font-size: 21px; font-weight: 800; }
-.brand-name { font-size: 18px; font-weight: 800; letter-spacing: -.8px; }
-.brand-name > span { color: var(--purple); }
-.brand-name small { display: block; margin-top: 2px; color: #9ba2b2; font-size: 8px; letter-spacing: 1.25px; }
+.brand-mark { display: grid; width: 42px; height: 42px; flex: 0 0 42px; place-items: center; color: white; background: var(--purple); border: 2px solid #dcd7ff; border-radius: 13px 13px 13px 5px; font-size: 15px; font-weight: 800; letter-spacing: -.8px; }
+.brand-name { font-size: 15px; font-weight: 800; letter-spacing: -.5px; }
+.brand-name small { display: block; max-width: 165px; margin-top: 4px; color: #858da0; font-size: 9px; font-weight: 500; letter-spacing: 0; line-height: 1.3; }
 .nav-caption { margin: 45px 11px 12px; color: #a0a6b5; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }
 .side-nav { display: grid; gap: 5px; }
 .nav-link { min-height: 45px; gap: 13px; padding: 0 12px; color: #71798c; border-radius: 9px; font-weight: 600; }
