@@ -5,7 +5,19 @@ const STORAGE_KEYS = {
   teacherName: "classmark.teacherName"
 };
 
-const DEFAULT_DEPARTMENTS = ["Mathematics", "English", "Science", "Social Studies"];
+const CURRICULUM = {
+  Basic: [
+    "English Language", "Mathematics", "Science", "Our World Our People",
+    "Religious and Moral Education", "Ghanaian Language", "Creative Arts",
+    "Physical Education"
+  ],
+  JHS: [
+    "English Language", "Mathematics", "Integrated Science", "Social Studies",
+    "Computing", "French", "Ghanaian Language", "Religious and Moral Education",
+    "Career Technology", "Creative Arts and Design", "Physical and Health Education"
+  ]
+};
+const SCHOOL_LEVELS = Object.keys(CURRICULUM);
 const COMPONENTS = [
   { key: "test1", label: "Test 1" },
   { key: "test2", label: "Test 2" },
@@ -33,23 +45,35 @@ function writeStorage(key, value) {
   }
 }
 
-function getDepartments() {
-  const departments = readStorage(STORAGE_KEYS.departments, null);
-  if (Array.isArray(departments)) return departments;
-  writeStorage(STORAGE_KEYS.departments, DEFAULT_DEPARTMENTS);
-  return [...DEFAULT_DEPARTMENTS];
+function getSubjects() {
+  const saved = readStorage(STORAGE_KEYS.departments, null);
+  if (saved && !Array.isArray(saved) && SCHOOL_LEVELS.every(level => Array.isArray(saved[level]))) return saved;
+  const migrated = {
+    Basic: [...CURRICULUM.Basic, ...(Array.isArray(saved) ? saved : [])].filter((subject, index, list) => list.indexOf(subject) === index),
+    JHS: [...CURRICULUM.JHS]
+  };
+  writeStorage(STORAGE_KEYS.departments, migrated);
+  return migrated;
+}
+
+function studentLevel(value, className = "") {
+  if (SCHOOL_LEVELS.includes(value)) return value;
+  return /\bJHS\b/i.test(className) ? "JHS" : "Basic";
 }
 
 function getRecords() {
   const records = readStorage(STORAGE_KEYS.records, []);
-  return Array.isArray(records) ? records : [];
+  return Array.isArray(records) ? records.map(record => ({
+    ...record, level: studentLevel(record.level, record.className)
+  })) : [];
 }
 
 function getStudents() {
   const saved = readStorage(STORAGE_KEYS.students, null);
   if (Array.isArray(saved)) return saved;
   const students = [...new Map(getRecords().map(record => [record.studentId, {
-    id: record.studentId, name: record.studentName, className: record.className
+    id: record.studentId, name: record.studentName, className: record.className,
+    level: studentLevel(record.level, record.className)
   }])).values()];
   writeStorage(STORAGE_KEYS.students, students);
   return students;
@@ -162,14 +186,16 @@ function setupTeacherProfile() {
 }
 
 function updateDepartmentSelects() {
-  const departments = getDepartments();
+  const departments = getSubjects();
   const filter = document.getElementById("record-department");
   if (filter) {
     const selected = filter.value;
-    filter.innerHTML = `<option value="">All departments</option>${departments.map(department =>
-      `<option value="${escapeHTML(department)}">${escapeHTML(department)}</option>`
+    filter.innerHTML = `<option value="">All subjects</option>${SCHOOL_LEVELS.map(level =>
+      `<optgroup label="${level}">${departments[level].map(subject =>
+        `<option value="${escapeHTML(JSON.stringify([level, subject]))}">${escapeHTML(subject)}</option>`
+      ).join("")}</optgroup>`
     ).join("")}`;
-    filter.value = departments.includes(selected) ? selected : "";
+    filter.value = departments[JSON.parse(selected || '["",""]')[0]]?.includes(JSON.parse(selected || '["",""]')[1]) ? selected : "";
   }
 }
 
