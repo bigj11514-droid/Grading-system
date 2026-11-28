@@ -458,7 +458,7 @@ function setupStudents() {
   });
   render();
 }
-
+// the best way to predict the future is to invent it
 function setupTeacherSheets() {
   const table = document.getElementById("class-sheet");
   if (!table) return;
