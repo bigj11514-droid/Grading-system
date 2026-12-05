@@ -19,6 +19,7 @@ const CURRICULUM = {
 };
 const SCHOOL_LEVELS = Object.keys(CURRICULUM);
 const COMPONENTS = [
+  { key: "exam", label: "Exam" },
   { key: "test1", label: "Test 1" },
   { key: "test2", label: "Test 2" },
   { key: "groupWork", label: "Group work" },
@@ -97,11 +98,23 @@ function escapeHTML(value) {
 }
 
 function average(values) {
-  return values.length ? values.reduce((sum, value) => sum + Number(value), 0) / values.length : null;
+  const scores = values.filter(value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)));
+  return scores.length ? scores.reduce((sum, value) => sum + Number(value), 0) / scores.length : null;
 }
 
 function recordAverage(record) {
   return average(COMPONENTS.map(component => record[component.key]));
+}
+
+function scoreValue(record, key) {
+  const value = record[key];
+  return hasScore(record, key) ? Number(value).toFixed(1) : "—";
+}
+
+function hasScore(record, key) {
+  const value = record[key];
+  return value !== null && value !== undefined && value !== "" &&
+    Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
 }
 
 function formatAverage(value) {
@@ -116,6 +129,7 @@ function renderSidebar() {
     { page: "students", href: `${root}admin/students.html`, icon: "♙", label: "Students" },
     { page: "teacher-sheets", href: `${root}teachers/class-lists.html`, icon: "▤", label: "Teacher sheets" },
     { page: "records", href: `${root}records.html`, icon: "▧", label: "Score records" },
+    { page: "review", href: `${root}review.html`, icon: "✓", label: "Review file" },
     { page: "departments", href: `${root}departments.html`, icon: "◫", label: "Departments" },
     { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Terminal reports" }
   ];
@@ -212,6 +226,9 @@ function emptyState(title, message, action = "") {
 
 function renderOverview() {
   const records = getRecords();
+  const reviewTerm = getReviewTerm(records);
+  const reviewItems = getReviewItems(reviewTerm);
+  const outstanding = reviewItems.filter(item => item.incompleteStudents > 0);
   const subjects = getSubjects();
   document.getElementById("stat-entries").textContent = records.length;
   document.getElementById("stat-departments").textContent = SCHOOL_LEVELS.reduce((count, level) => count + subjects[level].length, 0);
@@ -236,6 +253,98 @@ function renderOverview() {
     const colors = ["bar-violet", "bar-blue", "bar-green", "bar-amber"];
     return `<div class="department-row"><div class="department-row-top"><span><i class="department-dot ${colors[index % colors.length]}"></i>${escapeHTML(level)} · ${escapeHTML(subject)}</span><strong>${count}</strong></div><div class="progress-track"><span class="${colors[index % colors.length]}" style="width:${records.length ? Math.max(4, count / records.length * 100) : 0}%"></span></div></div>`;
   }).join("");
+  document.getElementById("review-summary").innerHTML = outstanding.length ? `
+    <p class="review-summary-count"><strong>${outstanding.length}</strong> class and subject combinations need marks for ${escapeHTML(reviewTerm)}.</p>
+    <ul class="review-summary-list">${outstanding.slice(0, 5).map(item => `
+      <li><span><strong>${escapeHTML(item.className)} · ${escapeHTML(item.subject)}</strong><small>${item.incompleteStudents} of ${item.totalStudents} students need marks</small></span>
+      <a class="text-link" href="${teacherSheetHref(item, reviewTerm)}">Review →</a></li>`).join("")}</ul>
+    <a class="text-link review-all-link" href="review.html">Open review file →</a>
+  ` : emptyState("All marks are up to date", "No outstanding student marks for the selected review term.", '<a class="text-link" href="review.html">Open review file →</a>');
+}
+
+function getReviewTerm(records = getRecords()) {
+  const terms = [...new Set(records.map(record => record.term).filter(Boolean))].sort();
+  return terms[terms.length - 1] || `Term 1, ${new Date().getFullYear()}`;
+}
+
+function getReviewItems(term) {
+  const students = getStudents();
+  const departments = getSubjects();
+  const records = getRecords();
+  const classes = [...new Map(students.map(student => {
+    const level = studentLevel(student.level, student.className);
+    return [`${level}\u0000${student.className}`, { level, className: student.className }];
+  })).values()];
+
+  return classes.flatMap(({ level, className }) => {
+    const roster = students.filter(student =>
+      studentLevel(student.level, student.className) === level && student.className === className
+    );
+    return departments[level].map(subject => {
+      const missingByComponent = Object.fromEntries(COMPONENTS.map(component => [component.key, 0]));
+      let incompleteStudents = 0;
+      let studentsWithoutRecords = 0;
+      for (const student of roster) {
+        const record = records.find(item =>
+          item.studentId === student.id && item.className === className &&
+          item.level === level && item.department === subject && item.term === term
+        );
+        if (!record) {
+          studentsWithoutRecords += 1;
+          incompleteStudents += 1;
+          COMPONENTS.forEach(component => { missingByComponent[component.key] += 1; });
+          continue;
+        }
+        const missing = COMPONENTS.filter(component => !hasScore(record, component.key));
+        if (missing.length) incompleteStudents += 1;
+        missing.forEach(component => { missingByComponent[component.key] += 1; });
+      }
+      return {
+        level, className, subject, totalStudents: roster.length,
+        incompleteStudents, studentsWithoutRecords, missingByComponent
+      };
+    });
+  });
+}
+
+function teacherSheetHref(item, term) {
+  const params = new URLSearchParams({
+    level: item.level, className: item.className, subject: item.subject, term
+  });
+  return `teachers/class-lists.html?${params}`;
+}
+
+function setupReview() {
+  const termInput = document.getElementById("review-term");
+  if (!termInput) return;
+  termInput.value = new URLSearchParams(location.search).get("term") || getReviewTerm();
+  const render = () => {
+    const term = termInput.value.trim();
+    const items = term ? getReviewItems(term) : [];
+    const outstanding = items.filter(item => item.incompleteStudents > 0);
+    const completeCount = items.length - outstanding.length;
+    document.getElementById("review-class-count").textContent = outstanding.length;
+    document.getElementById("review-student-count").textContent = outstanding.reduce((sum, item) => sum + item.incompleteStudents, 0);
+    document.getElementById("review-complete-count").textContent = completeCount;
+    document.getElementById("review-table").innerHTML = !term
+      ? emptyState("Enter an academic term", "Choose the term you want to check.")
+      : !items.length ? emptyState("No classes to review", "Register students and assign them to classes to see marking progress.")
+      : outstanding.length ? `
+        <div class="table-wrap"><table class="review-table">
+          <thead><tr><th>Class / subject</th><th>Students</th><th>Not recorded</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)} missing</th>`).join("")}<th>Action</th></tr></thead>
+          <tbody>${outstanding.map(item => `<tr>
+            <td><strong>${escapeHTML(item.className)} · ${escapeHTML(item.subject)}</strong><small class="cell-subtext">${escapeHTML(item.level)}</small></td>
+            <td>${item.totalStudents}</td><td>${item.studentsWithoutRecords}</td>
+            ${COMPONENTS.map(component => `<td>${item.missingByComponent[component.key]}</td>`).join("")}
+            <td><a class="button button-primary review-action" href="${teacherSheetHref(item, term)}">Continue marking</a></td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+        <p class="table-footnote">Showing ${outstanding.length} class and subject combinations that still need marks for ${escapeHTML(term)}.</p>
+      ` : emptyState("All marks are recorded", `Every registered student has all five assessment scores for ${escapeHTML(term)}.`);
+  };
+  termInput.addEventListener("input", render);
+  termInput.addEventListener("change", render);
+  render();
 }
 
 function renderDepartments() {
@@ -317,18 +426,18 @@ function renderRecords() {
   }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   target.innerHTML = records.length ? `
     <div class="table-wrap"><table class="records-table">
-      <thead><tr><th>Student</th><th>Level / subject</th><th>Term</th><th>Test 1</th><th>Test 2</th><th>Group</th><th>Project</th><th>Average</th><th><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th>Student</th><th>Level / subject</th><th>Term</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)}</th>`).join("")}<th>Average</th><th><span class="sr-only">Actions</span></th></tr></thead>
       <tbody>${records.map(record => `
         <tr>
           <td><div class="student-cell"><span class="student-avatar">${escapeHTML(record.studentName.trim().charAt(0).toUpperCase())}</span><span><strong>${escapeHTML(record.studentName)}</strong><small>${escapeHTML(record.studentId)}</small></span></div></td>
           <td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong><small class="cell-subtext">${escapeHTML(record.className)}</small></td>
           <td>${escapeHTML(record.term)}</td>
-          ${COMPONENTS.map(component => `<td>${Number(record[component.key]).toFixed(1)}</td>`).join("")}
+          ${COMPONENTS.map(component => `<td>${scoreValue(record, component.key)}</td>`).join("")}
           <td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td>
           <td><button class="icon-button delete-record" type="button" data-id="${escapeHTML(record.id)}" aria-label="Delete score record for ${escapeHTML(record.studentName)}" title="Delete record">×</button></td>
         </tr>`).join("")}</tbody>
     </table></div>
-    <p class="table-footnote">Showing ${records.length} ${records.length === 1 ? "record" : "records"} · Average is calculated across the four components.</p>
+    <p class="table-footnote">Showing ${records.length} ${records.length === 1 ? "record" : "records"} · Average is calculated across recorded assessment scores.</p>
   ` : emptyState(search || department ? "No matching records" : "No score entries yet", search || department ? "Try a different search or department filter." : "Score entries added by teachers will appear here.", !search && !department ? '<a class="text-link" href="teachers/class-lists.html" target="_self">Open teacher sheets →</a>' : "");
 }
 
@@ -365,8 +474,8 @@ function renderReports() {
   document.getElementById("report-card").innerHTML = report.length ? `
     <div class="report-heading"><div><h3>${escapeHTML(report[0].studentName)}</h3><p>${escapeHTML(report[0].studentId)} · ${escapeHTML(report[0].className)} · ${escapeHTML(term || report[0].term)}</p></div>
     <span class="score-badge">Overall ${formatAverage(average(report.map(record => recordAverage(record))))}</span></div>
-    <div class="table-wrap"><table><thead><tr><th>Subject</th><th>Test 1</th><th>Test 2</th><th>Group work</th><th>Project</th><th>Average</th></tr></thead><tbody>
-      ${report.map(record => `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>${COMPONENTS.map(component => `<td>${Number(record[component.key]).toFixed(1)}</td>`).join("")}<td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td></tr>`).join("")}
+    <div class="table-wrap"><table><thead><tr><th>Subject</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)}</th>`).join("")}<th>Average</th></tr></thead><tbody>
+      ${report.map(record => `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>${COMPONENTS.map(component => `<td>${scoreValue(record, component.key)}</td>`).join("")}<td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td></tr>`).join("")}
     </tbody></table></div>` : emptyState("Choose a term and student", "Select one academic term, then choose a student to view their terminal report.");
 
   const rankTable = list => list.length ? `<ol class="rank-list">${list.map((item, index) => {
@@ -467,6 +576,9 @@ function setupTeacherSheets() {
   const classSelect = document.getElementById("sheet-class");
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
+  const requested = new URLSearchParams(location.search);
+  if (SCHOOL_LEVELS.includes(requested.get("level"))) levelSelect.value = requested.get("level");
+  termInput.value = requested.get("term") || "";
   const updateChoices = () => {
     const level = levelSelect.value;
     const students = getStudents().filter(student => studentLevel(student.level, student.className) === level);
@@ -483,7 +595,7 @@ function setupTeacherSheets() {
     table.innerHTML = selectedClass ? `<div class="table-wrap"><table class="teacher-table"><thead><tr><th>#</th><th>Student ID</th><th>Student name</th>${COMPONENTS.map(component => `<th>${component.label}</th>`).join("")}</tr></thead><tbody>
       ${roster.map((student, index) => {
         const record = records.find(item => item.studentId === student.id && item.level === level && item.department === subject && item.term === term);
-        return `<tr><td>${index + 1}</td><td>${escapeHTML(student.id)}</td><td><strong>${escapeHTML(student.name)}</strong></td>${COMPONENTS.map(component => `<td><input aria-label="${component.label} for ${escapeHTML(student.name)}" type="number" min="0" max="100" step="0.5" data-student="${escapeHTML(student.id)}" data-component="${component.key}" value="${record ? escapeHTML(record[component.key]) : ""}"${subject && term ? "" : " disabled"}></td>`).join("")}</tr>`;
+        return `<tr><td>${index + 1}</td><td>${escapeHTML(student.id)}</td><td><strong>${escapeHTML(student.name)}</strong></td>${COMPONENTS.map(component => `<td><input aria-label="${component.label} for ${escapeHTML(student.name)}" type="number" min="0" max="100" step="0.5" data-student="${escapeHTML(student.id)}" data-component="${component.key}" value="${record && record[component.key] !== undefined ? escapeHTML(record[component.key]) : ""}"${subject && term ? "" : " disabled"}></td>`).join("")}</tr>`;
       }).join("")}
     </tbody></table></div>${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}</p>` : emptyState("No students in this class", "Add students from the administrator page.")}` : emptyState("Choose a class", "Select a class to load its printable student list.");
     document.getElementById("save-sheet").disabled = !selectedClass || !subject || !term || !roster.length;
@@ -496,6 +608,10 @@ function setupTeacherSheets() {
     input.addEventListener("input", render);
     input.addEventListener("change", render);
   });
+  updateChoices();
+  if (requested.get("className")) classSelect.value = requested.get("className");
+  if (requested.get("subject")) subjectSelect.value = requested.get("subject");
+  render();
   form.addEventListener("submit", event => {
     event.preventDefault();
     const inputs = [...table.querySelectorAll("input[data-student]")];
@@ -506,18 +622,29 @@ function setupTeacherSheets() {
     for (const [id, fields] of byStudent) {
       const values = fields.map(field => field.value);
       if (values.every(value => value === "")) continue;
-      if (values.some(value => value === "" || !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100)) {
-        document.getElementById("sheet-message").textContent = "Complete all four scores for each student with marks entered. Scores must be 0–100.";
+      if (values.some(value => value !== "" && (!Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100))) {
+        document.getElementById("sheet-message").textContent = "Scores must be numbers from 0 to 100. Leave an assessment blank if it has not been marked yet.";
         document.getElementById("sheet-message").className = "form-message error";
         return;
       }
       const student = getStudents().find(item => item.id === id);
-      nextRecords = nextRecords.filter(record => record.studentId !== id || record.level !== level || record.department !== subjectSelect.value || record.term !== termInput.value.trim());
+      const existing = nextRecords.find(record =>
+        record.studentId === id && record.level === level &&
+        record.department === subjectSelect.value && record.term === termInput.value.trim()
+      );
+      if (values.every(value => value === "") && !existing) continue;
+      const savedScores = Object.fromEntries(fields.filter(field => field.value !== "")
+        .map(field => [field.dataset.component, Number(field.value)]));
+      nextRecords = nextRecords.filter(record =>
+        record.studentId !== id || record.level !== level ||
+        record.department !== subjectSelect.value || record.term !== termInput.value.trim()
+      );
       nextRecords.push({
-        id: `${id}-${level}-${subjectSelect.value}-${termInput.value.trim()}`,
+        ...existing,
+        id: existing?.id || `${id}-${level}-${subjectSelect.value}-${termInput.value.trim()}`,
         studentId: id, studentName: student.name, className: student.className, level,
         department: subjectSelect.value, term: termInput.value.trim(),
-        ...Object.fromEntries(fields.map(field => [field.dataset.component, Number(field.value)])),
+        ...savedScores,
         createdAt: new Date().toISOString()
       });
     }
@@ -530,8 +657,6 @@ function setupTeacherSheets() {
     document.getElementById("sheet-message").className = "form-message success";
     render();
   });
-  updateChoices();
-  render();
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -544,6 +669,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupReportExport();
   setupStudents();
   setupTeacherSheets();
+  setupReview();
   if (document.body.dataset.page === "overview") renderOverview();
   if (document.body.dataset.page === "departments") renderDepartments();
   if (document.body.dataset.page === "records") renderRecords();

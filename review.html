@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08111f">
+  <title>Class Marking Review File | Classmark</title>
+  <meta name="description" content="Review which classes and students still need exam, test, group-work, or project marks recorded.">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body data-page="review">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main-content">
+      <header class="page-header">
+        <div>
+          <p class="eyebrow">MARKING PROGRESS</p>
+          <h1>Review file</h1>
+          <p class="page-subtitle">See which class and subject still needs exam, test, group-work, or project marks.</p>
+        </div>
+        <a class="button button-primary" href="teachers/class-lists.html" target="_self">＋ <span>Enter marks</span></a>
+      </header>
+      <section class="panel review-filters">
+        <label class="field"><span>Academic term</span><input id="review-term" maxlength="60" placeholder="e.g. Term 1, 2026"></label>
+      </section>
+      <section class="stat-grid review-stats" aria-label="Marking progress summary">
+        <article class="stat-card review-stat">
+          <div class="stat-icon icon-amber">!</div>
+          <p class="stat-label">Class / subject needing marks</p>
+          <p class="stat-value" id="review-class-count">0</p>
+          <p class="stat-note">For this academic term</p>
+        </article>
+        <article class="stat-card review-stat">
+          <div class="stat-icon icon-violet">♙</div>
+          <p class="stat-label">Students with incomplete marks</p>
+          <p class="stat-value" id="review-student-count">0</p>
+          <p class="stat-note">Counted once per class and subject</p>
+        </article>
+        <article class="stat-card review-stat">
+          <div class="stat-icon icon-green">✓</div>
+          <p class="stat-label">Complete class / subject</p>
+          <p class="stat-value" id="review-complete-count">0</p>
+          <p class="stat-note">All registered students have every score</p>
+        </article>
+      </section>
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Classes to review</h2>
+            <p class="panel-subtitle">Missing scores are counted by assessment for each registered class and subject.</p>
+          </div>
+        </div>
+        <div id="review-table"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
