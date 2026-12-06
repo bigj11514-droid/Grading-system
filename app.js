@@ -18,6 +18,10 @@ const CURRICULUM = {
   ]
 };
 const SCHOOL_LEVELS = Object.keys(CURRICULUM);
+const CLASSES_BY_LEVEL = {
+  Basic: ["Basic 1", "Basic 2", "Basic 3", "Basic 4", "Basic 5", "Basic 6"],
+  JHS: ["JHS 1", "JHS 2", "JHS 3"]
+};
 const COMPONENTS = [
   { key: "exam", label: "Exam" },
   { key: "test1", label: "Test 1" },
@@ -63,6 +67,10 @@ function getSubjects() {
 function studentLevel(value, className = "") {
   if (SCHOOL_LEVELS.includes(value)) return value;
   return /\bJHS\b/i.test(className) ? "JHS" : "Basic";
+}
+
+function normalizeClassName(className) {
+  return String(className).replace(/\s+/g, "").toLocaleLowerCase();
 }
 
 function getRecords() {
@@ -602,12 +610,11 @@ function setupTeacherSheets() {
   termInput.value = requested.get("term") || "";
   const updateChoices = () => {
     const level = levelSelect.value;
-    const levelStudents = getStudents().filter(student => studentLevel(student.level, student.className) === level);
-    const classes = [...new Set(levelStudents.map(student => student.className))].sort();
+    const classes = CLASSES_BY_LEVEL[level] || [];
     const subjects = getSubjects()[level] || [];
-    classSelect.innerHTML = `<option value="">${level ? classes.length ? "Choose class" : "No classes — register students first" : "Choose a level first"}</option>${classes.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
+    classSelect.innerHTML = `<option value="">${level ? "Choose class" : "Choose a level first"}</option>${classes.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
     subjectSelect.innerHTML = `<option value="">${level ? subjects.length ? "Choose subject" : "No subjects available" : "Choose a level first"}</option>${subjects.map(subject => `<option value="${escapeHTML(subject)}">${escapeHTML(subject)}</option>`).join("")}`;
-    classSelect.disabled = !level || !classes.length;
+    classSelect.disabled = !level;
     subjectSelect.disabled = !level || !subjects.length;
   };
   function render() {
@@ -615,7 +622,10 @@ function setupTeacherSheets() {
     const selectedClass = classSelect.value;
     const subject = subjectSelect.value;
     const term = termInput.value.trim();
-    const roster = getStudents().filter(student => studentLevel(student.level, student.className) === level && student.className === selectedClass).sort((a, b) => a.name.localeCompare(b.name));
+    const roster = getStudents().filter(student =>
+      studentLevel(student.level, student.className) === level &&
+      normalizeClassName(student.className) === normalizeClassName(selectedClass)
+    ).sort((a, b) => a.name.localeCompare(b.name));
     const records = getRecords();
     table.innerHTML = selectedClass ? `<div class="table-wrap"><table class="teacher-table"><thead><tr><th>#</th><th>Student ID</th><th>Student name</th>${COMPONENTS.map(component => `<th>${component.label}</th>`).join("")}</tr></thead><tbody>
       ${roster.map((student, index) => {
