@@ -594,13 +594,21 @@ function setupTeacherSheets() {
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
   const requested = new URLSearchParams(location.search);
-  if (SCHOOL_LEVELS.includes(requested.get("level"))) levelSelect.value = requested.get("level");
+  const students = getStudents();
+  const availableLevels = new Set(students.map(student => studentLevel(student.level, student.className)));
+  levelSelect.value = SCHOOL_LEVELS.includes(requested.get("level"))
+    ? requested.get("level")
+    : SCHOOL_LEVELS.find(level => availableLevels.has(level)) || SCHOOL_LEVELS[0];
   termInput.value = requested.get("term") || "";
   const updateChoices = () => {
     const level = levelSelect.value;
-    const students = getStudents().filter(student => studentLevel(student.level, student.className) === level);
-    classSelect.innerHTML = `<option value="">Choose class</option>${[...new Set(students.map(student => student.className))].sort().map(name => `<option>${escapeHTML(name)}</option>`).join("")}`;
-    subjectSelect.innerHTML = `<option value="">Choose subject</option>${(getSubjects()[level] || []).map(subject => `<option>${escapeHTML(subject)}</option>`).join("")}`;
+    const levelStudents = getStudents().filter(student => studentLevel(student.level, student.className) === level);
+    const classes = [...new Set(levelStudents.map(student => student.className))].sort();
+    const subjects = getSubjects()[level] || [];
+    classSelect.innerHTML = `<option value="">${level ? classes.length ? "Choose class" : "No classes — register students first" : "Choose a level first"}</option>${classes.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
+    subjectSelect.innerHTML = `<option value="">${level ? subjects.length ? "Choose subject" : "No subjects available" : "Choose a level first"}</option>${subjects.map(subject => `<option value="${escapeHTML(subject)}">${escapeHTML(subject)}</option>`).join("")}`;
+    classSelect.disabled = !level || !classes.length;
+    subjectSelect.disabled = !level || !subjects.length;
   };
   function render() {
     const level = levelSelect.value;
