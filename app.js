@@ -98,7 +98,10 @@ function escapeHTML(value) {
 }
 
 function average(values) {
-  const scores = values.filter(value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)));
+  const scores = values.filter(value =>
+    value !== null && value !== undefined && value !== "" &&
+    Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100
+  );
   return scores.length ? scores.reduce((sum, value) => sum + Number(value), 0) / scores.length : null;
 }
 
@@ -259,7 +262,9 @@ function renderOverview() {
       <li><span><strong>${escapeHTML(item.className)} · ${escapeHTML(item.subject)}</strong><small>${item.incompleteStudents} of ${item.totalStudents} students need marks</small></span>
       <a class="text-link" href="${teacherSheetHref(item, reviewTerm)}">Review →</a></li>`).join("")}</ul>
     <a class="text-link review-all-link" href="review.html">Open review file →</a>
-  ` : emptyState("All marks are up to date", "No outstanding student marks for the selected review term.", '<a class="text-link" href="review.html">Open review file →</a>');
+  ` : reviewItems.length
+    ? emptyState("All marks are up to date", `No outstanding student marks for ${escapeHTML(reviewTerm)}.`, '<a class="text-link" href="review.html">Open review file →</a>')
+    : emptyState("No classes to review", "Register students and assign them to classes to see marking progress.", '<a class="text-link" href="admin/students.html">Open student register →</a>');
 }
 
 function getReviewTerm(records = getRecords()) {
@@ -329,18 +334,30 @@ function setupReview() {
     document.getElementById("review-table").innerHTML = !term
       ? emptyState("Enter an academic term", "Choose the term you want to check.")
       : !items.length ? emptyState("No classes to review", "Register students and assign them to classes to see marking progress.")
-      : outstanding.length ? `
+      : `
         <div class="table-wrap"><table class="review-table">
-          <thead><tr><th>Class / subject</th><th>Students</th><th>Not recorded</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)} missing</th>`).join("")}<th>Action</th></tr></thead>
-          <tbody>${outstanding.map(item => `<tr>
-            <td><strong>${escapeHTML(item.className)} · ${escapeHTML(item.subject)}</strong><small class="cell-subtext">${escapeHTML(item.level)}</small></td>
-            <td>${item.totalStudents}</td><td>${item.studentsWithoutRecords}</td>
+          <thead><tr><th>Class</th><th>Subject</th><th>Status</th><th>Students</th><th>Recorded</th><th>Not recorded</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)} missing</th>`).join("")}<th>Action</th></tr></thead>
+          <tbody>${items.map(item => {
+            const status = item.incompleteStudents === 0
+              ? "Recorded"
+              : item.studentsWithoutRecords === item.totalStudents
+                ? "Not recorded"
+                : "In progress";
+            const statusClass = status.toLocaleLowerCase().replace(" ", "-");
+            return `<tr>
+            <td><strong>${escapeHTML(item.className)}</strong><small class="cell-subtext">${escapeHTML(item.level)}</small></td>
+            <td>${escapeHTML(item.subject)}</td>
+            <td><span class="record-status status-${statusClass}">${status}</span></td>
+            <td>${item.totalStudents}</td><td>${item.totalStudents - item.incompleteStudents}</td><td>${item.incompleteStudents}</td>
             ${COMPONENTS.map(component => `<td>${item.missingByComponent[component.key]}</td>`).join("")}
-            <td><a class="button button-primary review-action" href="${teacherSheetHref(item, term)}">Continue marking</a></td>
-          </tr>`).join("")}</tbody>
+            <td>${item.incompleteStudents
+              ? `<a class="button button-primary review-action" href="${teacherSheetHref(item, term)}">Continue marking</a>`
+              : '<span class="review-done">Complete</span>'}</td>
+          </tr>`;
+          }).join("")}</tbody>
         </table></div>
-        <p class="table-footnote">Showing ${outstanding.length} class and subject combinations that still need marks for ${escapeHTML(term)}.</p>
-      ` : emptyState("All marks are recorded", `Every registered student has all five assessment scores for ${escapeHTML(term)}.`);
+        <p class="table-footnote">Showing all ${items.length} class and subject combinations for ${escapeHTML(term)}: ${completeCount} recorded, ${outstanding.length} still need marks.</p>
+      `;
   };
   termInput.addEventListener("input", render);
   termInput.addEventListener("change", render);
