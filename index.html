@@ -3,22 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#08111f">
   <title>School Marking &amp; Grading System for Teachers | Classmark</title>
-  <meta name="description" content="Manage student records, enter class scores, print teacher mark sheets, and create terminal reports with Classmark, a school marking and grading system.">
+  <meta name="description" content="Spend less time organizing marks. Classmark helps teachers manage student registers, record exams and classwork, track missing scores, and prepare reports.">
   <meta name="robots" content="index,follow">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Classmark | School Marking and Grading System">
-  <meta property="og:description" content="A simple school marks system for student records, teacher score sheets, class rankings, and terminal reports.">
+  <meta property="og:title" content="Classmark | Easier School Marking and Grading">
+  <meta property="og:description" content="Organize student records, enter exam and classwork scores, find missing marks, and prepare printable reports with one teacher-friendly marking system.">
   <meta property="og:site_name" content="Classmark">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Classmark | School Marking and Grading System">
+  <meta name="twitter:description" content="A practical teacher gradebook for student records, exam marking, class score sheets, missing-mark tracking, and terminal reports.">
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
+      "@type": "SoftwareApplication",
       "name": "Classmark",
       "applicationCategory": "EducationalApplication",
       "operatingSystem": "Any",
-      "description": "A school marking and grading system for managing student records, entering assessment scores, printing class sheets, and creating terminal reports."
+      "inLanguage": "en",
+      "audience": {
+        "@type": "EducationalAudience",
+        "educationalRole": "teacher"
+      },
+      "description": "A teacher-friendly school marking and grading system for managing student registers, entering exam and classwork scores, reviewing missing marks, and preparing student reports.",
+      "featureList": [
+        "Student register with class assignment",
+        "Class score sheets for exams, tests, group work, and projects",
+        "Review file to identify missing student marks by class and subject",
+        "Student averages, rankings, and terminal reports",
+        "Printable class lists and CSV report export"
+      ]
     }
   </script>
   <link rel="stylesheet" href="styles.css">
@@ -31,8 +46,8 @@
       <header class="page-header">
         <div>
           <p class="eyebrow">YOUR SCHOOL, AT A GLANCE</p>
-          <h1>School marking overview</h1>
-          <p class="page-subtitle">Manage student records, class scores, teacher mark sheets and terminal reports in one school marking system.</p>
+          <h1>Make school marking easier</h1>
+          <p class="page-subtitle">Classmark is a practical school marking and grading system that helps teachers organize student records, enter assessment scores, and see which class marks still need attention.</p>
         </div>
         <a class="button button-primary" href="teachers/class-lists.html" target="_self">＋ <span>Teacher sheets</span></a>
       </header>
@@ -94,6 +109,57 @@
           </div>
           <div id="review-summary"></div>
         </article>
+      </section>
+      <section class="panel benefits-panel" aria-labelledby="classmark-benefits">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">A SIMPLER TEACHER GRADEBOOK</p>
+            <h2 id="classmark-benefits">Spend less time managing marks</h2>
+            <p class="panel-subtitle">Keep everyday assessment work organized by student, class, subject, and term.</p>
+          </div>
+        </div>
+        <div class="benefits-grid">
+          <article class="benefit-card">
+            <h3>Keep class lists organized</h3>
+            <p>Register students, assign Basic or JHS classes, and open a class score sheet with its student roster ready for marking.</p>
+          </article>
+          <article class="benefit-card">
+            <h3>Record different kinds of assessment</h3>
+            <p>Enter exam, test, group-work, and project scores in one place. Save marks as you complete them.</p>
+          </article>
+          <article class="benefit-card">
+            <h3>Know what still needs marking</h3>
+            <p>Use the review file to see each class and subject as recorded, in progress, or not recorded, including missing scores.</p>
+          </article>
+          <article class="benefit-card">
+            <h3>Prepare reports more easily</h3>
+            <p>Review student averages and class rankings, print class lists, and export score reports as CSV files.</p>
+          </article>
+        </div>
+        <div class="benefits-cta">
+          <p>Bring your student register and marking progress into one teacher-friendly workspace.</p>
+          <a class="button button-primary" href="admin/students.html">Get started with the student register</a>
+        </div>
+      </section>
+      <section class="panel benefits-faq" aria-labelledby="classmark-faq">
+        <div class="panel-heading">
+          <div>
+            <h2 id="classmark-faq">About the school marking system</h2>
+            <p class="panel-subtitle">How Classmark supports common teacher marking tasks.</p>
+          </div>
+        </div>
+        <details>
+          <summary>What scores can teachers record?</summary>
+          <p>Teachers can record exam, test, group-work, and project scores for students in a selected class, subject, and academic term.</p>
+        </details>
+        <details>
+          <summary>How can I tell which marks are missing?</summary>
+          <p>The Review file lists class and subject combinations and shows whether marks are recorded, in progress, or not recorded. It also counts missing marks by assessment.</p>
+        </details>
+        <details>
+          <summary>Can I print class lists or export results?</summary>
+          <p>Yes. Teacher sheets can be printed, and score reports can be exported as CSV for use in spreadsheet software.</p>
+        </details>
       </section>
     </main>
   </div>

@@ -102,6 +102,15 @@ tbody tr:last-child td { border-bottom: 0; }
 .status-not-recorded { color: #ff9aa8; background: #ff9aa81c; }
 .review-done { color: #75e6bd; font-size: 10px; font-weight: 700; }
 .review-action { min-height: 32px; padding: 0 10px; font-size: 10px; }
+.benefits-panel, .benefits-faq { margin-top: 18px; }
+.benefits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.benefit-card { padding: 16px; background: #ffffff05; border: 1px solid var(--line); border-radius: 9px; }
+.benefit-card h3 { margin: 0 0 7px; color: #eaf0ff; font-size: 12px; }
+.benefit-card p, .benefits-cta p, .benefits-faq details p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.benefits-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--line); }
+.benefits-faq details { padding: 13px 0; border-top: 1px solid var(--line); }
+.benefits-faq summary { color: var(--ink); cursor: pointer; font-size: 12px; font-weight: 700; }
+.benefits-faq details p { margin-top: 8px; }
 .bar-violet { background: #7768df; }
 .bar-blue { background: #62a1e5; }
 .bar-green { background: #5ab89b; }
@@ -188,6 +197,8 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 @media (max-width: 760px) {
   .student-form, .sheet-filters, .report-filters, .rankings-grid { grid-template-columns: 1fr; }
+  .benefits-grid { grid-template-columns: 1fr; }
+  .benefits-cta { align-items: flex-start; flex-direction: column; }
   .report-filters .field { max-width: none; }
   .report-heading { flex-direction: column; }
 }
