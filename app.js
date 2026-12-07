@@ -65,12 +65,21 @@ function getSubjects() {
 }
 
 function studentLevel(value, className = "") {
+  const normalizedClass = String(className).trim().toLocaleUpperCase();
+  if (/^JHS(?:\s|[1-3]|$)/.test(normalizedClass)) return "JHS";
+  if (/^BASIC(?:\s|[1-6]|$)/.test(normalizedClass)) return "Basic";
   if (SCHOOL_LEVELS.includes(value)) return value;
-  return /\bJHS\b/i.test(className) ? "JHS" : "Basic";
+  return "Basic";
 }
 
-function normalizeClassName(className) {
-  return String(className).replace(/\s+/g, "").toLocaleLowerCase();
+function normalizeClassName(className, level) {
+  const value = String(className).trim();
+  const numberWords = ["one", "two", "three", "four", "five", "six"];
+  const wordGrade = value.toLocaleLowerCase().match(/\b(one|two|three|four|five|six)\b/)?.[0];
+  const grade = value.match(/\d+/)?.[0] ||
+    (wordGrade ? String(numberWords.indexOf(wordGrade) + 1) : "");
+  const canonicalClass = (CLASSES_BY_LEVEL[level] || []).find(name => name.match(/\d+/)?.[0] === grade);
+  return (canonicalClass || value).replace(/\s+/g, "").toLocaleLowerCase();
 }
 
 function getRecords() {
@@ -562,6 +571,16 @@ function setupStudents() {
   const form = document.getElementById("student-form");
   if (!form) return;
   const list = document.getElementById("student-list");
+  const levelSelect = form.querySelector('[name="level"]');
+  const classSelect = form.querySelector('[name="className"]');
+  const updateClassOptions = () => {
+    const level = levelSelect.value;
+    const classes = CLASSES_BY_LEVEL[level] || [];
+    classSelect.innerHTML = `<option value="">${level ? "Choose class" : "Choose level first"}</option>${classes.map(className =>
+      `<option value="${escapeHTML(className)}">${escapeHTML(className)}</option>`
+    ).join("")}`;
+    classSelect.disabled = !level;
+  };
   const render = () => {
     const students = getStudents().sort((a, b) => studentLevel(a.level, a.className).localeCompare(studentLevel(b.level, b.className)) || a.className.localeCompare(b.className) || a.name.localeCompare(b.name));
     document.getElementById("student-count").textContent = students.length;
@@ -573,8 +592,8 @@ function setupStudents() {
     event.preventDefault();
     const data = new FormData(form);
     const name = data.get("name").toString().trim();
-    const className = data.get("className").toString().trim();
     const level = data.get("level").toString();
+    const className = data.get("className").toString();
     const message = document.getElementById("student-message");
     const students = getStudents();
     const year = new Date().getFullYear();
@@ -590,6 +609,8 @@ function setupStudents() {
     message.textContent = "";
     render();
   });
+  levelSelect.addEventListener("change", updateClassOptions);
+  updateClassOptions();
   render();
 }
 // the best way to predict the future is to invent it
@@ -624,7 +645,7 @@ function setupTeacherSheets() {
     const term = termInput.value.trim();
     const roster = getStudents().filter(student =>
       studentLevel(student.level, student.className) === level &&
-      normalizeClassName(student.className) === normalizeClassName(selectedClass)
+      normalizeClassName(student.className, level) === normalizeClassName(selectedClass, level)
     ).sort((a, b) => a.name.localeCompare(b.name));
     const records = getRecords();
     table.innerHTML = selectedClass ? `<div class="table-wrap"><table class="teacher-table"><thead><tr><th>#</th><th>Student ID</th><th>Student name</th>${COMPONENTS.map(component => `<th>${component.label}</th>`).join("")}</tr></thead><tbody>
@@ -632,7 +653,7 @@ function setupTeacherSheets() {
         const record = records.find(item => item.studentId === student.id && item.level === level && item.department === subject && item.term === term);
         return `<tr><td>${index + 1}</td><td>${escapeHTML(student.id)}</td><td><strong>${escapeHTML(student.name)}</strong></td>${COMPONENTS.map(component => `<td><input aria-label="${component.label} for ${escapeHTML(student.name)}" type="number" min="0" max="100" step="0.5" data-student="${escapeHTML(student.id)}" data-component="${component.key}" value="${record && record[component.key] !== undefined ? escapeHTML(record[component.key]) : ""}"${subject && term ? "" : " disabled"}></td>`).join("")}</tr>`;
       }).join("")}
-    </tbody></table></div>${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}</p>` : emptyState("No students in this class", "Add students from the administrator page.")}` : emptyState("Choose a class", "Select a class to load its printable student list.");
+    </tbody></table></div>${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}</p>` : emptyState("No students registered for this class", `Check that students are assigned to ${escapeHTML(selectedClass)} in the student register.`)}` : emptyState("Choose a class", "Select a class to load its printable student list.");
     document.getElementById("save-sheet").disabled = !selectedClass || !subject || !term || !roster.length;
   }
   levelSelect.addEventListener("change", () => {

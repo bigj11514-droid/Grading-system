@@ -21,7 +21,7 @@
         <form id="student-form" class="student-form">
           <label class="field"><span>Student full name</span><input name="name" maxlength="100" placeholder="e.g. Ama Mensah" required></label>
           <label class="field"><span>School level</span><select name="level" required><option value="">Choose level</option><option>Basic</option><option>JHS</option></select></label>
-          <label class="field"><span>Class</span><input name="className" maxlength="60" placeholder="e.g. Basic 5 or JHS 2" required></label>
+          <label class="field"><span>Class</span><select name="className" required disabled><option value="">Choose level first</option></select></label>
           <button class="button button-primary" type="submit">＋ Add student</button>
         </form>
         <p class="form-message success" id="generated-id" role="status" aria-live="polite"></p>
