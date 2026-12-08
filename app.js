@@ -314,6 +314,22 @@ function renderOverview() {
   ` : reviewItems.length
     ? emptyState("All marks are up to date", `No outstanding student marks for ${escapeHTML(reviewTerm)}.`, '<a class="text-link" href="review.html">Open review file →</a>')
     : emptyState("No classes to review", "Register students and assign them to classes to see marking progress.", '<a class="text-link" href="admin/students.html">Open student register →</a>');
+
+  document.getElementById("class-marking-summary").innerHTML = reviewItems.length ? `
+    <div class="table-wrap"><table>
+      <thead><tr><th>Class</th><th>Subject</th><th>Students with marks</th><th>Class size</th><th>Action</th></tr></thead>
+      <tbody>${reviewItems.map(item => `
+        <tr>
+          <td><strong>${escapeHTML(item.className)}</strong></td>
+          <td>${escapeHTML(item.subject)}</td>
+          <td><strong>${item.recordedStudents} / ${item.totalStudents}</strong></td>
+          <td>${item.totalStudents}</td>
+          <td><a class="text-link" href="${teacherSheetHref(item, reviewTerm)}">Open sheet →</a></td>
+        </tr>`).join("")}
+      </tbody>
+    </table></div>
+    <p class="table-footnote">For ${escapeHTML(reviewTerm)}. A student is counted when at least one assessment or final exam mark is saved for that subject.</p>
+  ` : emptyState("No class rosters yet", "Register students and assign them to classes to see how many have marks entered.", '<a class="text-link" href="admin/students.html">Open student register →</a>');
 }
 
 function getReviewTerm(records = getRecords()) {
@@ -342,6 +358,7 @@ function getReviewItems(term) {
       const missingByComponent = Object.fromEntries(REVIEW_COMPONENTS.map(component => [component.key, 0]));
       let incompleteStudents = 0;
       let studentsWithoutRecords = 0;
+      let recordedStudents = 0;
       for (const student of roster) {
         const record = records.find(item =>
           item.studentId === student.id && item.className === className &&
@@ -366,11 +383,15 @@ function getReviewItems(term) {
           !finalMark || !hasFinalMarkScore(finalMark, "theory") ? "finalTheory" : null
         ].filter(Boolean);
         missingFinalMark.forEach(key => { missingByComponent[key] += 1; });
+        if ((record && COMPONENTS.some(component => hasScore(record, component.key))) ||
+          (finalMark && ["projectWork", "theory"].some(component => hasFinalMarkScore(finalMark, component)))) {
+          recordedStudents += 1;
+        }
         if (studentIncomplete || missingFinalMark.length) incompleteStudents += 1;
       }
       return {
         level, className, subject, totalStudents: roster.length,
-        incompleteStudents, studentsWithoutRecords, missingByComponent
+        incompleteStudents, studentsWithoutRecords, recordedStudents, missingByComponent
       };
     });
   });
