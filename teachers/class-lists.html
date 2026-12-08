@@ -21,15 +21,15 @@
         <div class="sheet-filters">
           <label class="field"><span>School level</span><select id="sheet-level" required><option value="">Choose level</option><option>Basic</option><option>JHS</option></select></label>
           <label class="field"><span>Class</span><select id="sheet-class" required><option value="">Choose class</option></select></label>
-          <label class="field"><span>Subject</span><select id="sheet-subject" required><option value="">Choose subject</option></select></label>
+          <label class="field"><span>Subject</span><select id="sheet-subject"><option value="">Choose subject</option></select></label>
           <label class="field"><span>Academic term</span><input id="sheet-term" maxlength="60" placeholder="e.g. Term 1, 2026"></label>
         </div>
       </section>
       <form id="class-sheet-form" class="panel sheet-panel">
-        <div class="panel-heading"><div><h2>Student list and marks</h2><p class="panel-subtitle">Record exam, test, group-work, and project marks as they are completed. Blank fields are not saved, so existing marks stay unchanged.</p></div></div>
+        <div class="panel-heading"><div><h2>Student list and marks</h2><p class="panel-subtitle">Record each student’s total days present for the term, with or without a subject selected. Assessment scores can be entered as they are completed; blank fields leave saved marks unchanged.</p></div></div>
         <div id="class-sheet"></div>
         <p class="form-message" id="sheet-message" role="status" aria-live="polite"></p>
-        <div class="form-actions no-print"><button class="button button-primary" id="save-sheet" type="submit">Save class scores</button></div>
+        <div class="form-actions no-print"><button class="button button-primary" id="save-sheet" type="submit">Save attendance and scores</button></div>
       </form>
     </main>
   </div>
