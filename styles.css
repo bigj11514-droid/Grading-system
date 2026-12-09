@@ -36,6 +36,20 @@ button, a, input, select { outline-color: #9c92ee; }
 .sidebar-footer small { margin-top: 3px; color: var(--muted); font-size: 10px; }
 
 .main-content { max-width: 1600px; margin-left: 248px; padding: 44px clamp(28px, 4vw, 64px) 60px; }
+.login-shell { display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; }
+.login-brand { margin-bottom: 24px; }
+.login-panel { width: min(100%, 440px); padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.login-panel h1 { margin-bottom: 8px; }
+.login-notice { margin: 22px 0; padding: 14px 15px; color: #f3c878; background: #f3c87814; border: 1px solid #f3c87855; border-radius: 9px; font-size: 12px; line-height: 1.5; }
+.login-notice p { margin: 5px 0 0; color: var(--muted); }
+.login-form fieldset { display: grid; gap: 16px; padding: 0; border: 0; }
+.login-form .field { display: grid; gap: 7px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.login-form input { width: 100%; min-height: 42px; padding: 0 12px; color: var(--ink); background: #08111f; border: 1px solid var(--line); border-radius: 7px; }
+.login-form input:disabled { opacity: .65; }
+.login-submit { width: 100%; }
+.login-submit:disabled { cursor: not-allowed; opacity: .55; }
+.login-home-link { display: inline-block; margin-top: 21px; color: var(--purple-dark); font-size: 12px; font-weight: 600; }
+.login-security-note { max-width: 440px; margin: 16px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; text-align: center; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 30px; }
 .eyebrow { margin: 0 0 8px; color: #8d94a6; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }
 h1, h2, h3, p { margin-top: 0; }
@@ -166,10 +180,6 @@ tbody tr:last-child td { border-bottom: 0; }
 .teacher-table input { width: 76px; min-height: 34px; padding: 0 7px; border: 1px solid #e3e6ed; border-radius: 6px; }
 .teacher-table input[data-attendance] { width: 92px; }
 .teacher-table input:disabled { background: #f5f6f8; }
-.final-mark-entry { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
-.final-mark-entry h3 { margin: 0 0 5px; font-size: 14px; }
-.final-mark-table { min-width: 620px; }
-.final-mark-table input { width: 105px; }
 .report-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; padding: 4px 0 15px; border-bottom: 1px solid var(--line); }
 .report-heading h3 { margin-bottom: 5px; font-size: 16px; }
 .report-heading p { margin: 0; color: var(--muted); font-size: 11px; }

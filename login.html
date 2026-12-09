@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teacher Sign In | Classmark</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="login">
+  <main class="login-shell">
+    <a class="brand login-brand" href="index.html">
+      <span class="brand-mark" aria-hidden="true">YC</span>
+      <span class="brand-name">Y_Cohde Academy<small>Strength, minds and objectives</small></span>
+    </a>
+    <section class="login-panel" aria-labelledby="login-title">
+      <p class="eyebrow">TEACHER WORKSPACE</p>
+      <h1 id="login-title">Sign in to Classmark</h1>
+      <p class="page-subtitle">Use your school account to access your assigned classes and marks.</p>
+      <div class="login-notice" role="status">
+        <strong>Sign-in setup is not complete</strong>
+        <p>Teacher accounts and secure access are not connected yet. Sign-in will be enabled after the school Firebase project and access rules are configured.</p>
+      </div>
+      <form class="login-form">
+        <fieldset disabled>
+          <label class="field" for="login-email">Email address
+            <input id="login-email" type="email" autocomplete="username" placeholder="teacher@school.com">
+          </label>
+          <label class="field" for="login-password">Password
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password">
+          </label>
+          <button class="button button-primary login-submit" type="submit">Sign in</button>
+        </fieldset>
+      </form>
+      <a class="login-home-link" href="index.html">← Back to overview</a>
+    </section>
+    <p class="login-security-note">Marks are currently stored in this browser. This page does not authenticate users or protect existing data.</p>
+  </main>
+</body>
+</html>

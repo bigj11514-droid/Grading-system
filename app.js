@@ -3,7 +3,6 @@ const STORAGE_KEYS = {
   records: "classmark.records",
   students: "classmark.students",
   attendance: "classmark.attendance",
-  finalMarks: "classmark.finalMarks",
   teacherName: "classmark.teacherName"
 };
 
@@ -30,11 +29,6 @@ const COMPONENTS = [
   { key: "test2", label: "Test 2" },
   { key: "groupWork", label: "Group work" },
   { key: "projectWork", label: "Project work" }
-];
-const REVIEW_COMPONENTS = [
-  ...COMPONENTS,
-  { key: "finalProjectWork", label: "Final project work" },
-  { key: "finalTheory", label: "Exam theory" }
 ];
 
 function readStorage(key, fallback) {
@@ -116,26 +110,6 @@ function getAttendance() {
   return Array.isArray(attendance) ? attendance : [];
 }
 
-function getFinalMarks() {
-  const marks = readStorage(STORAGE_KEYS.finalMarks, []);
-  return Array.isArray(marks) ? marks : [];
-}
-
-function finalMarkTotal(mark) {
-  const hasProject = hasFinalMarkScore(mark, "projectWork");
-  const hasTheory = hasFinalMarkScore(mark, "theory");
-  const project = hasProject ? Number(mark.projectWork) : 0;
-  const theory = hasTheory ? Number(mark.theory) : 0;
-  return hasProject || hasTheory ? (hasProject ? project : 0) + (hasTheory ? theory : 0) : null;
-}
-
-function hasFinalMarkScore(mark, key) {
-  const value = mark[key];
-  const maximum = key === "projectWork" ? 10 : 40;
-  return value !== "" && value !== null && value !== undefined &&
-    Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= maximum;
-}
-
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, character => ({
     "&": "&amp;",
@@ -183,7 +157,8 @@ function renderSidebar() {
     { page: "records", href: `${root}records.html`, icon: "▧", label: "Score records" },
     { page: "review", href: `${root}review.html`, icon: "✓", label: "Review file" },
     { page: "departments", href: `${root}departments.html`, icon: "◫", label: "Departments" },
-    { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Terminal reports" }
+    { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Terminal reports" },
+    { page: "login", href: `${root}login.html`, icon: "↪", label: "Teacher sign in" }
   ];
   document.getElementById("sidebar").innerHTML = `
     <a class="brand" href="${root}index.html" target="_self" aria-label="Y_Cohde Academy overview">
@@ -314,29 +289,10 @@ function renderOverview() {
   ` : reviewItems.length
     ? emptyState("All marks are up to date", `No outstanding student marks for ${escapeHTML(reviewTerm)}.`, '<a class="text-link" href="review.html">Open review file →</a>')
     : emptyState("No classes to review", "Register students and assign them to classes to see marking progress.", '<a class="text-link" href="admin/students.html">Open student register →</a>');
-
-  document.getElementById("class-marking-summary").innerHTML = reviewItems.length ? `
-    <div class="table-wrap"><table>
-      <thead><tr><th>Class</th><th>Subject</th><th>Students with marks</th><th>Class size</th><th>Action</th></tr></thead>
-      <tbody>${reviewItems.map(item => `
-        <tr>
-          <td><strong>${escapeHTML(item.className)}</strong></td>
-          <td>${escapeHTML(item.subject)}</td>
-          <td><strong>${item.recordedStudents} / ${item.totalStudents}</strong></td>
-          <td>${item.totalStudents}</td>
-          <td><a class="text-link" href="${teacherSheetHref(item, reviewTerm)}">Open sheet →</a></td>
-        </tr>`).join("")}
-      </tbody>
-    </table></div>
-    <p class="table-footnote">For ${escapeHTML(reviewTerm)}. A student is counted when at least one assessment or final exam mark is saved for that subject.</p>
-  ` : emptyState("No class rosters yet", "Register students and assign them to classes to see how many have marks entered.", '<a class="text-link" href="admin/students.html">Open student register →</a>');
 }
 
 function getReviewTerm(records = getRecords()) {
-  const terms = [...new Set([
-    ...records.map(record => record.term),
-    ...getFinalMarks().map(mark => mark.term)
-  ].filter(Boolean))].sort();
+  const terms = [...new Set(records.map(record => record.term).filter(Boolean))].sort();
   return terms[terms.length - 1] || `Term 1, ${new Date().getFullYear()}`;
 }
 
@@ -344,7 +300,6 @@ function getReviewItems(term) {
   const students = getStudents();
   const departments = getSubjects();
   const records = getRecords();
-  const finalMarks = getFinalMarks();
   const classes = [...new Map(students.map(student => {
     const level = studentLevel(student.level, student.className);
     return [`${level}\u0000${student.className}`, { level, className: student.className }];
@@ -355,43 +310,27 @@ function getReviewItems(term) {
       studentLevel(student.level, student.className) === level && student.className === className
     );
     return departments[level].map(subject => {
-      const missingByComponent = Object.fromEntries(REVIEW_COMPONENTS.map(component => [component.key, 0]));
+      const missingByComponent = Object.fromEntries(COMPONENTS.map(component => [component.key, 0]));
       let incompleteStudents = 0;
       let studentsWithoutRecords = 0;
-      let recordedStudents = 0;
       for (const student of roster) {
         const record = records.find(item =>
           item.studentId === student.id && item.className === className &&
           item.level === level && item.department === subject && item.term === term
         );
-        let studentIncomplete = false;
         if (!record) {
           studentsWithoutRecords += 1;
-          studentIncomplete = true;
+          incompleteStudents += 1;
           COMPONENTS.forEach(component => { missingByComponent[component.key] += 1; });
-        } else {
-          const missing = COMPONENTS.filter(component => !hasScore(record, component.key));
-          missing.forEach(component => { missingByComponent[component.key] += 1; });
-          studentIncomplete = missing.length > 0;
+          continue;
         }
-        const finalMark = finalMarks.find(item =>
-          item.studentId === student.id && item.term === term && item.level === level &&
-          item.department === subject
-        );
-        const missingFinalMark = [
-          !finalMark || !hasFinalMarkScore(finalMark, "projectWork") ? "finalProjectWork" : null,
-          !finalMark || !hasFinalMarkScore(finalMark, "theory") ? "finalTheory" : null
-        ].filter(Boolean);
-        missingFinalMark.forEach(key => { missingByComponent[key] += 1; });
-        if ((record && COMPONENTS.some(component => hasScore(record, component.key))) ||
-          (finalMark && ["projectWork", "theory"].some(component => hasFinalMarkScore(finalMark, component)))) {
-          recordedStudents += 1;
-        }
-        if (studentIncomplete || missingFinalMark.length) incompleteStudents += 1;
+        const missing = COMPONENTS.filter(component => !hasScore(record, component.key));
+        if (missing.length) incompleteStudents += 1;
+        missing.forEach(component => { missingByComponent[component.key] += 1; });
       }
       return {
         level, className, subject, totalStudents: roster.length,
-        incompleteStudents, studentsWithoutRecords, recordedStudents, missingByComponent
+        incompleteStudents, studentsWithoutRecords, missingByComponent
       };
     });
   });
@@ -421,7 +360,7 @@ function setupReview() {
       : !items.length ? emptyState("No classes to review", "Register students and assign them to classes to see marking progress.")
       : `
         <div class="table-wrap"><table class="review-table">
-          <thead><tr><th>Class</th><th>Subject</th><th>Status</th><th>Students</th><th>Recorded</th><th>Not recorded</th>${REVIEW_COMPONENTS.map(component => `<th>${escapeHTML(component.label)} missing</th>`).join("")}<th>Action</th></tr></thead>
+          <thead><tr><th>Class</th><th>Subject</th><th>Status</th><th>Students</th><th>Recorded</th><th>Not recorded</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)} missing</th>`).join("")}<th>Action</th></tr></thead>
           <tbody>${items.map(item => {
             const status = item.incompleteStudents === 0
               ? "Recorded"
@@ -434,7 +373,7 @@ function setupReview() {
             <td>${escapeHTML(item.subject)}</td>
             <td><span class="record-status status-${statusClass}">${status}</span></td>
             <td>${item.totalStudents}</td><td>${item.totalStudents - item.incompleteStudents}</td><td>${item.incompleteStudents}</td>
-            ${REVIEW_COMPONENTS.map(component => `<td>${item.missingByComponent[component.key]}</td>`).join("")}
+            ${COMPONENTS.map(component => `<td>${item.missingByComponent[component.key]}</td>`).join("")}
             <td>${item.incompleteStudents
               ? `<a class="button button-primary review-action" href="${teacherSheetHref(item, term)}">Continue marking</a>`
               : '<span class="review-done">Complete</span>'}</td>
@@ -565,16 +504,12 @@ function renderReports() {
   const term = document.getElementById("report-term").value;
   const records = getRecords().filter(record => !term || record.term === term);
   const attendance = getAttendance().filter(item => !term || item.term === term);
-  const finalMarks = getFinalMarks().filter(item => !term || item.term === term);
   const studentSelect = document.getElementById("report-student");
   const students = [...new Map([
     ...records.map(record => [record.studentId, {
       studentId: record.studentId, studentName: record.studentName, className: record.className
     }]),
     ...attendance.map(item => [item.studentId, {
-      studentId: item.studentId, studentName: item.studentName, className: item.className
-    }]),
-    ...finalMarks.map(item => [item.studentId, {
       studentId: item.studentId, studentName: item.studentName, className: item.className
     }])
   ]).values()].sort((a, b) => a.studentName.localeCompare(b.studentName));
@@ -586,28 +521,14 @@ function renderReports() {
   const report = term ? records.filter(record => record.studentId === studentSelect.value) : [];
   const selectedStudent = students.find(student => student.studentId === studentSelect.value);
   const studentAttendance = attendance.find(item => item.studentId === studentSelect.value);
-  const studentFinalMarks = finalMarks.filter(item => item.studentId === studentSelect.value);
   document.getElementById("report-card").innerHTML = selectedStudent && term ? `
     <div class="report-heading"><div><h3>${escapeHTML(selectedStudent.studentName)}</h3><p>${escapeHTML(selectedStudent.studentId)} · ${escapeHTML(selectedStudent.className)} · ${escapeHTML(term)}</p></div>
     <span class="score-badge">Overall ${formatAverage(average(report.map(record => recordAverage(record))))}</span></div>
     <p class="attendance-summary"><strong>Total attendance:</strong> ${studentAttendance ? `${studentAttendance.daysPresent} days present` : "Not recorded"}</p>
-    ${report.length || studentFinalMarks.length ? `<div class="table-wrap"><table><thead><tr><th>Subject</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)}</th>`).join("")}<th>Average</th><th>Project work (/10)</th><th>Exam theory (/40)</th><th>Final mark (/50)</th></tr></thead><tbody>
-      ${[...new Set([...report.map(record => record.department), ...studentFinalMarks.map(mark => mark.department)])].map(subject => {
-        const subjectRecord = report.find(record => record.department === subject);
-        const finalMark = studentFinalMarks.find(mark => mark.department === subject);
-        return `<tr><td><strong>${escapeHTML(subjectRecord?.level || finalMark?.level || studentLevel("", selectedStudent.className))} · ${escapeHTML(subject)}</strong></td>
-          ${COMPONENTS.map(component => `<td>${subjectRecord ? scoreValue(subjectRecord, component.key) : "—"}</td>`).join("")}
-          <td>${subjectRecord ? `<span class="score-badge">${formatAverage(recordAverage(subjectRecord))}</span>` : "—"}</td>
-          <td>${finalMark?.projectWork ?? "—"}</td><td>${finalMark?.theory ?? "—"}</td>
-          <td>${finalMark ? `${finalMarkTotal(finalMark)} / 50` : "—"}</td></tr>`;
-      }).join("")}
+    ${report.length ? `<div class="table-wrap"><table><thead><tr><th>Subject</th>${COMPONENTS.map(component => `<th>${escapeHTML(component.label)}</th>`).join("")}<th>Average</th></tr></thead><tbody>
+      ${report.map(record => `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>${COMPONENTS.map(component => `<td>${scoreValue(record, component.key)}</td>`).join("")}<td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td></tr>`).join("")}
     </tbody></table></div>` : emptyState("No subject scores recorded", "Attendance is available for this student, but no subject scores have been recorded for this term.")}`
     : emptyState("Choose a term and student", "Select one academic term, then choose a student to view their terminal report.");
-  if (selectedStudent && term && !report.length && !studentFinalMarks.length && studentAttendance) {
-    document.getElementById("report-card").innerHTML = `
-      <div class="report-heading"><div><h3>${escapeHTML(selectedStudent.studentName)}</h3><p>${escapeHTML(selectedStudent.studentId)} · ${escapeHTML(selectedStudent.className)} · ${escapeHTML(term)}</p></div></div>
-      <p class="attendance-summary"><strong>Total attendance:</strong> ${studentAttendance ? `${studentAttendance.daysPresent} days present` : "Not recorded"}</p>`;
-  }
 
   const rankTable = list => list.length ? `<ol class="rank-list">${list.map((item, index) => {
     const rank = index && item.average === list[index - 1].average ? list[index - 1].rank : index + 1;
@@ -647,52 +568,18 @@ function setupReportExport() {
     const term = document.getElementById("report-term").value;
     const records = getRecords().filter(record => !term || record.term === term);
     const attendance = getAttendance().filter(item => !term || item.term === term);
-    const finalMarks = getFinalMarks().filter(item => !term || item.term === term);
     const attendanceByStudent = new Map(attendance.map(item => [`${item.studentId}\u0000${item.term}`, item.daysPresent]));
-    const finalMarksByStudent = new Map(finalMarks.map(item => [`${item.studentId}\u0000${item.term}\u0000${item.department}`, item]));
-    const header = ["Student name", "Student ID", "Level", "Class", "Subject", "Term", ...COMPONENTS.map(component => component.label), "Average", "Project work (/10)", "Exam theory (/40)", "Final exam mark (/50)", "Total attendance (days)"];
+    const header = ["Student name", "Student ID", "Level", "Class", "Subject", "Term", ...COMPONENTS.map(component => component.label), "Average", "Total attendance (days)"];
     const rows = records.map(record => [
       record.studentName, record.studentId, record.level, record.className, record.department, record.term,
       ...COMPONENTS.map(component => record[component.key]), recordAverage(record).toFixed(1),
-      finalMarksByStudent.get(`${record.studentId}\u0000${record.term}\u0000${record.department}`)?.projectWork ?? "",
-      finalMarksByStudent.get(`${record.studentId}\u0000${record.term}\u0000${record.department}`)?.theory ?? "",
-      finalMarkTotal(finalMarksByStudent.get(`${record.studentId}\u0000${record.term}\u0000${record.department}`) || {}) ?? "",
       attendanceByStudent.get(`${record.studentId}\u0000${record.term}`) ?? ""
     ]);
     const studentsWithRecords = new Set(records.map(record => `${record.studentId}\u0000${record.term}`));
-    const extraRows = new Map();
-    finalMarks.forEach(item => {
-      const studentTerm = `${item.studentId}\u0000${item.term}`;
-      const subjectKey = `${studentTerm}\u0000${item.department}`;
-      if (records.some(record => record.studentId === item.studentId && record.term === item.term && record.department === item.department)) return;
-      const row = [
-        item.studentName, item.studentId, item.level, item.className, "", item.term,
-        ...COMPONENTS.map(() => ""), "", "", "", "", ""
-      ];
-      row[4] = item.department;
-      row[row.length - 4] = item.projectWork ?? "";
-      row[row.length - 3] = item.theory ?? "";
-      row[row.length - 2] = finalMarkTotal(item) ?? "";
-      row[row.length - 1] = attendanceByStudent.get(studentTerm) ?? "";
-      extraRows.set(subjectKey, row);
-    });
-    attendance.forEach(item => {
-      const studentTerm = `${item.studentId}\u0000${item.term}`;
-      if (studentsWithRecords.has(studentTerm)) return;
-      const marksForStudent = finalMarks.filter(mark => mark.studentId === item.studentId && mark.term === item.term);
-      if (marksForStudent.length) {
-        const firstSubjectRow = extraRows.get(`${studentTerm}\u0000${marksForStudent[0].department}`);
-        if (firstSubjectRow) firstSubjectRow[firstSubjectRow.length - 1] = item.daysPresent;
-        return;
-      }
-      const key = `${studentTerm}\u0000`;
-      const row = [
-        item.studentName, item.studentId, item.level, item.className, "", item.term,
-        ...COMPONENTS.map(() => ""), "", "", "", "", item.daysPresent
-      ];
-      extraRows.set(key, row);
-    });
-    rows.push(...extraRows.values());
+    rows.push(...attendance.filter(item => !studentsWithRecords.has(`${item.studentId}\u0000${item.term}`)).map(item => [
+      item.studentName, item.studentId, item.level, item.className, "", item.term,
+      ...COMPONENTS.map(() => ""), "", item.daysPresent
+    ]));
     const csv = [header, ...rows].map(row => row.map(value =>
       `"${String(value).replace(/"/g, '""')}"`
     ).join(",")).join("\r\n");
@@ -788,7 +675,6 @@ function setupTeacherSheets() {
     ).sort((a, b) => a.name.localeCompare(b.name));
     const records = getRecords();
     const attendance = getAttendance();
-    const finalMarks = getFinalMarks();
     table.innerHTML = selectedClass ? `<div class="table-wrap"><table class="teacher-table"><thead><tr><th>#</th><th>Student ID</th><th>Student name</th><th>Attendance (days)</th>${COMPONENTS.map(component => `<th>${component.label}</th>`).join("")}</tr></thead><tbody>
       ${roster.map((student, index) => {
         const record = records.find(item => item.studentId === student.id && item.level === level && item.department === subject && item.term === term);
@@ -797,24 +683,7 @@ function setupTeacherSheets() {
           <td><input aria-label="Total attendance days for ${escapeHTML(student.name)}" type="number" min="0" max="365" step="1" data-attendance="${escapeHTML(student.id)}" value="${studentAttendance ? escapeHTML(studentAttendance.daysPresent) : ""}"${term ? "" : " disabled"}></td>
           ${COMPONENTS.map(component => `<td><input aria-label="${component.label} for ${escapeHTML(student.name)}" type="number" min="0" max="100" step="0.5" data-student="${escapeHTML(student.id)}" data-component="${component.key}" value="${record && record[component.key] !== undefined ? escapeHTML(record[component.key]) : ""}"${subject && term ? "" : " disabled"}></td>`).join("")}</tr>`;
       }).join("")}
-    </tbody></table></div>
-    <section class="final-mark-entry">
-      <div class="panel-heading"><div><h3>Final exam mark (out of 50)</h3><p class="panel-subtitle">For the selected subject: project work is out of 10 and exam theory is out of 40. Choose a subject and term to enter these marks; the total is calculated automatically.</p></div></div>
-      <div class="table-wrap"><table class="teacher-table final-mark-table"><thead><tr><th>Student</th><th>Project work (/10)</th><th>Exam theory (/40)</th><th>Overall mark (/50)</th></tr></thead><tbody>
-        ${roster.map(student => {
-          const mark = finalMarks.find(item =>
-            item.studentId === student.id && item.term === term &&
-            item.level === level && item.department === subject
-          );
-          const total = mark ? finalMarkTotal(mark) : null;
-          return `<tr><td><strong>${escapeHTML(student.name)}</strong></td>
-            <td><input aria-label="Project work mark out of 10 for ${escapeHTML(student.name)}" type="number" min="0" max="10" step="0.5" data-final-mark="${escapeHTML(student.id)}" data-final-component="projectWork" value="${mark?.projectWork ?? ""}"${subject && term ? "" : " disabled"}></td>
-            <td><input aria-label="Exam theory mark out of 40 for ${escapeHTML(student.name)}" type="number" min="0" max="40" step="0.5" data-final-mark="${escapeHTML(student.id)}" data-final-component="theory" value="${mark?.theory ?? ""}"${subject && term ? "" : " disabled"}></td>
-            <td><strong data-final-total="${escapeHTML(student.id)}">${total === null ? "—" : `${total} / 50`}</strong></td></tr>`;
-        }).join("")}
-      </tbody></table></div>
-    </section>
-    ${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}. Attendance can be entered without selecting a subject.</p>` : emptyState("No students registered for this class", `Check that students are assigned to ${escapeHTML(selectedClass)} in the student register.`)}` : emptyState("Choose a class", "Select a class to load its printable student list.");
+    </tbody></table></div>${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}. Attendance can be entered without selecting a subject.</p>` : emptyState("No students registered for this class", `Check that students are assigned to ${escapeHTML(selectedClass)} in the student register.`)}` : emptyState("Choose a class", "Select a class to load its printable student list.");
     document.getElementById("save-sheet").disabled = !selectedClass || !term || !roster.length;
   }
   levelSelect.addEventListener("change", () => {
@@ -825,18 +694,6 @@ function setupTeacherSheets() {
     input.addEventListener("input", render);
     input.addEventListener("change", render);
   });
-  table.addEventListener("input", event => {
-    const input = event.target.closest("input[data-final-mark]");
-    if (!input) return;
-    const studentId = input.dataset.finalMark;
-    const values = [...table.querySelectorAll("input[data-final-mark]")]
-      .filter(field => field.dataset.finalMark === studentId);
-    const mark = Object.fromEntries(values.map(field => [field.dataset.finalComponent, field.value]));
-    const total = finalMarkTotal(mark);
-    const output = [...table.querySelectorAll("[data-final-total]")]
-      .find(element => element.dataset.finalTotal === studentId);
-    output.textContent = total === null ? "—" : `${total} / 50`;
-  });
   updateChoices();
   if (requested.get("className")) classSelect.value = requested.get("className");
   if (requested.get("subject")) subjectSelect.value = requested.get("subject");
@@ -845,7 +702,6 @@ function setupTeacherSheets() {
     event.preventDefault();
     const inputs = [...table.querySelectorAll("input[data-student]")];
     const attendanceInputs = [...table.querySelectorAll("input[data-attendance]")];
-    const finalMarkInputs = [...table.querySelectorAll("input[data-final-mark]")];
     const rosterIds = [...new Set(inputs.map(input => input.dataset.student))];
     const level = levelSelect.value;
     const term = termInput.value.trim();
@@ -853,15 +709,14 @@ function setupTeacherSheets() {
     let nextAttendance = getAttendance();
     const hasScores = inputs.some(input => input.value !== "");
     const hasAttendance = attendanceInputs.some(input => input.value !== "");
-    const hasFinalMarks = finalMarkInputs.some(input => input.value !== "");
     const message = document.getElementById("sheet-message");
-    if (!hasScores && !hasAttendance && !hasFinalMarks) {
-      message.textContent = "Enter attendance, final exam marks, or assessment scores before saving.";
+    if (!hasScores && !hasAttendance) {
+      message.textContent = "Enter attendance days or assessment scores before saving.";
       message.className = "form-message error";
       return;
     }
-    if (!subjectSelect.value && (hasScores || hasFinalMarks)) {
-      message.textContent = "Choose a subject before saving subject or final exam marks.";
+    if (!subjectSelect.value && !hasAttendance) {
+      message.textContent = "Enter attendance days or choose a subject and enter marks before saving.";
       message.className = "form-message error";
       return;
     }
@@ -874,19 +729,6 @@ function setupTeacherSheets() {
     if (inputs.some(input => input.value !== "" &&
       (!Number.isFinite(Number(input.value)) || Number(input.value) < 0 || Number(input.value) > 100))) {
       message.textContent = "Scores must be numbers from 0 to 100. Leave an assessment blank if it has not been marked yet.";
-      message.className = "form-message error";
-      return;
-    }
-    if (hasScores && !subjectSelect.value) {
-      message.textContent = "Choose a subject before saving assessment marks.";
-      message.className = "form-message error";
-      return;
-    }
-    if (finalMarkInputs.some(input => input.value !== "" && (
-      !Number.isFinite(Number(input.value)) || Number(input.value) < 0 ||
-      Number(input.value) > (input.dataset.finalComponent === "projectWork" ? 10 : 40)
-    ))) {
-      message.textContent = "Project work must be 0–10 and exam theory must be 0–40.";
       message.className = "form-message error";
       return;
     }
@@ -916,33 +758,12 @@ function setupTeacherSheets() {
         });
       }
     }
-    let nextFinalMarks = getFinalMarks();
+    if (hasScores && !subjectSelect.value) {
+      message.textContent = "Choose a subject before saving assessment marks.";
+      message.className = "form-message error";
+      return;
+    }
     const studentsById = new Map(getStudents().map(student => [student.id, student]));
-    const finalMarksByStudent = new Map();
-    for (const input of finalMarkInputs) {
-      const current = finalMarksByStudent.get(input.dataset.finalMark) || {};
-      current[input.dataset.finalComponent] = input.value;
-      finalMarksByStudent.set(input.dataset.finalMark, current);
-    }
-    for (const [studentId, values] of finalMarksByStudent) {
-      if (Object.values(values).every(value => value === "")) continue;
-      const student = studentsById.get(studentId);
-      const existing = nextFinalMarks.find(item =>
-        item.studentId === studentId && item.term === term &&
-        item.level === level && item.department === subjectSelect.value
-      ) || {};
-      nextFinalMarks = nextFinalMarks.filter(item =>
-        item.studentId !== studentId || item.term !== term ||
-        item.level !== level || item.department !== subjectSelect.value
-      );
-      nextFinalMarks.push({
-        ...existing, ...Object.fromEntries(Object.entries(values)
-          .filter(([, value]) => value !== "")
-          .map(([key, value]) => [key, Number(value)])),
-        studentId, studentName: student.name, className: student.className,
-        level, department: subjectSelect.value, term, updatedAt: new Date().toISOString()
-      });
-    }
     for (const input of attendanceInputs) {
       if (input.value === "") continue;
       const student = studentsById.get(input.dataset.attendance);
@@ -959,18 +780,15 @@ function setupTeacherSheets() {
       message.className = "form-message error";
       return;
     }
-    if (hasFinalMarks && !writeStorage(STORAGE_KEYS.finalMarks, nextFinalMarks)) {
-      message.textContent = "Could not save final exam marks. Check browser storage and try again.";
-      message.className = "form-message error";
-      return;
-    }
     if ((subjectSelect.value && hasScores) && !writeStorage(STORAGE_KEYS.records, nextRecords)) {
       message.textContent = "Could not save scores. Check browser storage and try again.";
       message.className = "form-message error";
       return;
     }
-    message.textContent = [hasAttendance && "attendance", hasFinalMarks && "final exam marks", hasScores && "class scores"]
-      .filter(Boolean).join(", ").replace(/, ([^,]*)$/, " and $1").replace(/^./, first => first.toUpperCase()) + " saved.";
+    message.textContent = hasAttendance && hasScores
+      ? "Attendance and class scores saved."
+      : hasAttendance ? "Attendance saved."
+        : "Class scores saved.";
     message.className = "form-message success";
     render();
   });
@@ -993,8 +811,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (document.body.dataset.page === "reports") {
     const terms = [...new Set([
       ...getRecords().map(record => record.term),
-      ...getAttendance().map(item => item.term),
-      ...getFinalMarks().map(mark => mark.term)
+      ...getAttendance().map(item => item.term)
     ].filter(Boolean))].sort();
     document.getElementById("report-term").innerHTML = `<option value="">All terms</option>${terms.map(term => `<option>${escapeHTML(term)}</option>`).join("")}`;
     document.getElementById("report-term").addEventListener("change", renderReports);
