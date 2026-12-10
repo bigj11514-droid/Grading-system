@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://replace-with-your-live-domain.example/sitemap.xml
