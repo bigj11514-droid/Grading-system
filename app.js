@@ -151,21 +151,20 @@ function renderSidebar() {
   const currentPage = document.body.dataset.page;
   const root = location.pathname.includes("/admin/") || location.pathname.includes("/teachers/") ? "../" : "";
   const links = [
-    { page: "overview", href: `${root}index.html`, icon: "⌂", label: "Overview" },
+    { page: "overview", href: `${root}index.html`, icon: "⌂", label: "Dashboard" },
     { page: "students", href: `${root}admin/students.html`, icon: "♙", label: "Students" },
-    { page: "teacher-sheets", href: `${root}teachers/class-lists.html`, icon: "▤", label: "Teacher sheets" },
-    { page: "records", href: `${root}records.html`, icon: "▧", label: "Score records" },
-    { page: "review", href: `${root}review.html`, icon: "✓", label: "Review file" },
-    { page: "departments", href: `${root}departments.html`, icon: "◫", label: "Departments" },
-    { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Terminal reports" },
-    { page: "login", href: `${root}login.html`, icon: "↪", label: "Teacher sign in" }
+    { page: "teacher-sheets", href: `${root}teachers/class-lists.html`, icon: "▤", label: "Marking" },
+    { page: "records", href: `${root}records.html`, icon: "▧", label: "Records" },
+    { page: "review", href: `${root}review.html`, icon: "✓", label: "Review" },
+    { page: "departments", href: `${root}departments.html`, icon: "◫", label: "Subjects" },
+    { page: "reports", href: `${root}reports.html`, icon: "▥", label: "Reports" },
+    { page: "login", href: `${root}login.html`, icon: "↪", label: "Sign in" }
   ];
   document.getElementById("sidebar").innerHTML = `
-    <a class="brand" href="${root}index.html" target="_self" aria-label="Y_Cohde Academy overview">
-      <span class="brand-mark" aria-hidden="true">YC</span>
-      <span class="brand-name">Y_Cohde Academy<small>Strength, minds and objectives</small></span>
+    <a class="brand" href="${root}index.html" target="_self" aria-label="Jasper Elite School dashboard">
+      <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
+      <span class="brand-name">Jasper Elite School<small>ACADEMIC INSIGHTS</small></span>
     </a>
-    <div class="nav-caption">WORKSPACE</div>
     <nav class="side-nav" aria-label="Main navigation">
       ${links.map(link => `
         <a class="nav-link${currentPage === link.page ? " active" : ""}" href="${link.href}" target="_self"${currentPage === link.page ? ' aria-current="page"' : ""}>
@@ -174,8 +173,8 @@ function renderSidebar() {
       `).join("")}
     </nav>
     <div class="sidebar-footer">
-      <div class="teacher-avatar" aria-hidden="true">T</div>
-      <div><strong>Teacher workspace</strong><small>School marking system</small></div>
+      <div class="teacher-avatar" aria-hidden="true">JS</div>
+      <div><strong>School workspace</strong><small>Academic management</small></div>
     </div>`;
 }
 
