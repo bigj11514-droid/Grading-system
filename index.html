@@ -76,7 +76,7 @@
         <div class="dashboard-action-wrap">
           <button class="dashboard-icon-button" type="button" aria-label="Dashboard settings" aria-expanded="false" data-dashboard-popover="settings-popover"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.8z"/></svg></button>
           <div class="dashboard-popover" id="settings-popover" hidden>
-            <strong>Dashboard settings</strong><p>Analytics shown here use fictional sample data.</p><a href="departments.html">Manage subjects →</a>
+            <strong>Dashboard settings</strong><p>Student names, marks, and attendance are loaded from this browser’s saved school records.</p><a href="departments.html">Manage subjects →</a>
           </div>
         </div>
         <div class="dashboard-profile">
@@ -84,7 +84,7 @@
           <span><strong>Principal Carter</strong><small>School administrator</small></span>
         </div>
       </div>
-      <div class="dashboard-updated" id="dashboard-updated">Demo data · Updated just now</div>
+      <div class="dashboard-updated" id="dashboard-updated">Saved school records · Loading</div>
     </header>
 
     <main class="dashboard-main">
@@ -92,28 +92,28 @@
         <div>
           <p class="dashboard-eyebrow">SCHOOL PERFORMANCE</p>
           <h1 id="dashboard-greeting">Good morning, Principal Carter</h1>
-          <p>Here’s how your students are doing. Use the filters to explore school performance.</p>
+          <p>Here’s how your registered students are doing. Use the filters to explore saved school records.</p>
         </div>
-        <span class="demo-data-badge"><i></i> Fictional demo data</span>
+        <span class="demo-data-badge"><i></i> Saved school records</span>
       </section>
 
       <section class="dashboard-filters" aria-label="Filter dashboard data">
-        <label><span>Academic year</span><select id="filter-year"><option value="">All academic years</option><option>2025/2026</option><option>2024/2025</option></select></label>
-        <label><span>Class / grade</span><select id="filter-grade"><option value="">All grades</option><option value="1">Grade 1</option><option value="2">Grade 2</option><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5">Grade 5</option></select></label>
-        <label><span>Term</span><select id="filter-term"><option value="">All terms</option><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></label>
-        <label><span>Gender</span><select id="filter-gender"><option value="">All students</option><option>Female</option><option>Male</option></select></label>
-        <span class="dashboard-filter-scope" id="dashboard-scope-label">30 students in current view</span>
+        <label><span>Year in term</span><select id="filter-year"><option value="">All years</option></select></label>
+        <label><span>Class / grade</span><select id="filter-grade"><option value="">All classes</option></select></label>
+        <label><span>Academic term</span><select id="filter-term"><option value="">All terms</option></select></label>
+        <label><span>Gender</span><select id="filter-gender" disabled title="Gender is not collected in the student register"><option value="">Not recorded</option></select></label>
+        <span class="dashboard-filter-scope" id="dashboard-scope-label">Loading saved student records…</span>
       </section>
 
       <section class="dashboard-kpis" aria-label="School performance indicators">
         <article class="analytics-card kpi-card kpi-purple">
           <span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5a5.5 5.5 0 0 1 11 0V19zM16 5.2a3 3 0 0 1 0 5.7M17 14a4.5 4.5 0 0 1 3.5 4.4V19h-3"/></svg></span>
-          <span class="kpi-content"><span class="kpi-label">Total student population</span><strong id="kpi-student-total">30</strong><small>Students in selected view</small></span>
+          <span class="kpi-content"><span class="kpi-label">Registered students</span><strong id="kpi-student-total">0</strong><small>Students in selected class</small></span>
           <span class="kpi-corner-mark" aria-hidden="true">↗</span>
         </article>
         <article class="analytics-card kpi-card kpi-blue">
           <span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7 10 17l-5-5"/><circle cx="12" cy="12" r="9"/></svg></span>
-          <span class="kpi-content"><span class="kpi-label">Overall attendance</span><strong id="kpi-attendance">—</strong><small>Average attendance rate</small></span>
+          <span class="kpi-content"><span class="kpi-label">Attendance recorded</span><strong id="kpi-attendance">—</strong><small>Average days present where entered</small></span>
           <span class="kpi-corner-mark" aria-hidden="true">↗</span>
         </article>
         <article class="analytics-card kpi-card kpi-cyan">
@@ -126,14 +126,14 @@
       <section class="dashboard-chart-grid">
         <article class="analytics-card chart-card population-card">
           <div class="analytics-card-heading">
-            <div><h2>Student population</h2><p>How students are distributed across grades</p></div>
+            <div><h2>Student population</h2><p>Registered students by class</p></div>
             <span class="card-menu-mark" aria-hidden="true">•••</span>
           </div>
           <div id="population-chart" class="population-chart"></div>
         </article>
         <article class="analytics-card chart-card performance-card">
           <div class="analytics-card-heading">
-            <div><h2>Examination performance</h2><p>Student results by subject and performance band</p></div>
+            <div><h2>Examination performance</h2><p>Saved exam scores by subject and performance band</p></div>
             <span class="chart-context-label">Current selection</span>
           </div>
           <div class="performance-legend" aria-label="Performance categories">
@@ -153,10 +153,10 @@
       <section class="dashboard-lower-grid">
         <article class="analytics-card student-overview-card">
           <div class="analytics-card-heading student-list-heading">
-            <div><h2>Student overview</h2><p>Individual examination and attendance snapshot</p></div>
-            <label class="compact-filter"><span class="sr-only">Filter students by grade</span><select id="student-grade-filter"><option value="">All grades</option><option value="1">Grade 1</option><option value="2">Grade 2</option><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5">Grade 5</option></select></label>
+            <div><h2>Student overview</h2><p>Registered students and their saved marks and attendance</p></div>
+            <label class="compact-filter"><span class="sr-only">Filter students by class</span><select id="student-grade-filter"><option value="">All classes</option></select></label>
           </div>
-          <div class="student-list-meta"><span id="student-count-label">30 students</span><span>Choose a student for details</span></div>
+          <div class="student-list-meta"><span id="student-count-label">0 students</span><span>Choose a student for details</span></div>
           <div class="student-grid" id="student-grid"></div>
           <button class="show-more-button" id="show-more-students" type="button" aria-expanded="false">Show all students</button>
         </article>
@@ -169,7 +169,7 @@
 
       <footer class="dashboard-footer">
         <span>Jasper Elite School · Academic performance dashboard</span>
-        <span>Sample student names and results are fictional.</span>
+        <span>Dashboard results reflect records saved in this browser.</span>
       </footer>
     </main>
   </div>
