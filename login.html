@@ -6,35 +6,55 @@
   <title>Teacher Sign In | Jasper Elite School</title>
   <meta name="robots" content="noindex,nofollow">
   <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body data-page="login">
-  <main class="login-shell">
-    <a class="brand login-brand" href="index.html">
-      <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
-      <span class="brand-name">Jasper Elite School<small>ACADEMIC INSIGHTS</small></span>
-    </a>
-    <section class="login-panel" aria-labelledby="login-title">
-      <p class="eyebrow">TEACHER WORKSPACE</p>
-      <h1 id="login-title">Sign in to Jasper Elite School</h1>
-      <p class="page-subtitle">Use your school account to access your assigned classes and marks.</p>
-      <div class="login-notice" role="status">
-        <strong>Sign-in setup is not complete</strong>
-        <p>Teacher accounts and secure access are not connected yet. Sign-in will be enabled after the school Firebase project and access rules are configured.</p>
-      </div>
-      <form class="login-form">
-        <fieldset disabled>
-          <label class="field" for="login-email">Email address
-            <input id="login-email" type="email" autocomplete="username" placeholder="teacher@school.com">
-          </label>
-          <label class="field" for="login-password">Password
-            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password">
-          </label>
-          <button class="button button-primary login-submit" type="submit">Sign in</button>
-        </fieldset>
-      </form>
-      <a class="login-home-link" href="index.html">← Back to overview</a>
-    </section>
-    <p class="login-security-note">Marks are currently stored in this browser. This page does not authenticate users or protect existing data.</p>
-  </main>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="index.html" aria-label="Jasper Elite School dashboard">
+        <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
+        <span class="brand-name">Jasper Elite School<small>ACADEMIC INSIGHTS</small></span>
+      </a>
+      <nav class="side-nav" aria-label="Main navigation">
+        <a class="nav-link" href="index.html"><span class="nav-icon" aria-hidden="true">⌂</span><span>Dashboard</span></a>
+        <a class="nav-link" href="admin/students.html"><span class="nav-icon" aria-hidden="true">♙</span><span>Students</span></a>
+        <a class="nav-link" href="teachers/class-lists.html"><span class="nav-icon" aria-hidden="true">▤</span><span>Marking</span></a>
+        <a class="nav-link" href="records.html"><span class="nav-icon" aria-hidden="true">▧</span><span>Records</span></a>
+        <a class="nav-link" href="review.html"><span class="nav-icon" aria-hidden="true">✓</span><span>Review</span></a>
+        <a class="nav-link" href="departments.html"><span class="nav-icon" aria-hidden="true">◫</span><span>Subjects</span></a>
+        <a class="nav-link" href="reports.html"><span class="nav-icon" aria-hidden="true">▥</span><span>Reports</span></a>
+        <a class="nav-link active" href="login.html" aria-current="page"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign in</span></a>
+      </nav>
+      <div class="sidebar-footer"><div class="teacher-avatar" aria-hidden="true">JS</div><div><strong>School workspace</strong><small>Academic management</small></div></div>
+    </aside>
+    <main class="login-shell">
+      <a class="brand login-brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
+        <span class="brand-name">Jasper Elite School<small>ACADEMIC INSIGHTS</small></span>
+      </a>
+      <section class="login-panel" aria-labelledby="login-title">
+        <p class="eyebrow">TEACHER WORKSPACE</p>
+        <h1 id="login-title">Sign in to Jasper Elite School</h1>
+        <p class="page-subtitle">Use your school account to access your assigned classes and marks.</p>
+        <div class="login-notice" role="status">
+          <strong>Sign-in setup is not complete</strong>
+          <p>Teacher accounts and secure access are not connected yet. Sign-in will be enabled after the school Firebase project and access rules are configured.</p>
+        </div>
+        <form class="login-form">
+          <fieldset disabled>
+            <label class="field" for="login-email">Email address
+              <input id="login-email" type="email" autocomplete="username" placeholder="teacher@school.com">
+            </label>
+            <label class="field" for="login-password">Password
+              <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password">
+            </label>
+            <button class="button button-primary login-submit" type="submit">Sign in</button>
+          </fieldset>
+        </form>
+        <a class="login-home-link" href="index.html">← Back to overview</a>
+      </section>
+      <p class="login-security-note">Marks are currently stored in this browser. This page does not authenticate users or protect existing data.</p>
+    </main>
+  </div>
 </body>
 </html>

@@ -834,7 +834,7 @@ function setupTeacherSheets() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  renderSidebar();
+  if (document.getElementById("sidebar")) renderSidebar();
   setupTeacherProfile();
   getSubjects();
   updateDepartmentSelects();

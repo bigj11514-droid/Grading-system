@@ -847,7 +847,14 @@ body[data-page="login"] .login-home-link { color: #6753ba; }
   body:not([data-page="overview"]) .sidebar { flex-wrap: wrap; gap: 8px 14px; padding: 9px 16px; }
   body:not([data-page="overview"]) .brand { flex: 1 1 190px; }
   body:not([data-page="overview"]) .sidebar-footer { margin-left: auto; }
-  body:not([data-page="overview"]) .side-nav { order: 3; flex-basis: 100%; justify-content: flex-start; }
+  body:not([data-page="overview"]) .side-nav {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    overflow: visible;
+  }
   body:not([data-page="overview"]) .main-content { width: min(calc(100% - 36px), 1370px); }
 }
 @media (max-width: 680px) {
@@ -867,9 +874,7 @@ body[data-page="login"] .login-home-link { color: #6753ba; }
   body:not([data-page="overview"]) .main-content { width: calc(100% - 22px); }
 }
 
-@media (max-width: 850px) {
-  body:not([data-page="overview"]) .side-nav {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
+body[data-page="login"] .app-shell { min-height: 100vh; }
+body[data-page="login"] .login-shell {
+  min-height: calc(100vh - 76px);
 }
