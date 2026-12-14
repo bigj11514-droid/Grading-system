@@ -99,16 +99,17 @@
 
       <section class="dashboard-filters" aria-label="Filter dashboard data">
         <label><span>Year in term</span><select id="filter-year"><option value="">All years</option></select></label>
+        <label><span>School level</span><select id="filter-level"><option value="">All levels</option><option value="Basic">Basic</option><option value="JHS">JHS</option></select></label>
         <label><span>Class / grade</span><select id="filter-grade"><option value="">All classes</option></select></label>
         <label><span>Academic term</span><select id="filter-term"><option value="">All terms</option></select></label>
-        <label><span>Gender</span><select id="filter-gender" disabled title="Gender is not collected in the student register"><option value="">Not recorded</option></select></label>
+        <label><span>Gender</span><select id="filter-gender"><option value="">All genders</option><option value="Male">Male</option><option value="Female">Female</option><option value="Prefer not to say">Prefer not to say</option><option value="__not_recorded">Not recorded</option></select></label>
         <span class="dashboard-filter-scope" id="dashboard-scope-label">Loading saved student records…</span>
       </section>
 
       <section class="dashboard-kpis" aria-label="School performance indicators">
         <article class="analytics-card kpi-card kpi-purple">
           <span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19v-1.5a5.5 5.5 0 0 1 11 0V19zM16 5.2a3 3 0 0 1 0 5.7M17 14a4.5 4.5 0 0 1 3.5 4.4V19h-3"/></svg></span>
-          <span class="kpi-content"><span class="kpi-label">Registered students</span><strong id="kpi-student-total">0</strong><small>Students in selected class</small></span>
+          <span class="kpi-content"><span class="kpi-label">Registered students</span><strong id="kpi-student-total">0</strong><small>Students matching selected filters</small></span>
           <span class="kpi-corner-mark" aria-hidden="true">↗</span>
         </article>
         <article class="analytics-card kpi-card kpi-blue">

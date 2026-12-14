@@ -5,7 +5,10 @@ const DASHBOARD_STORAGE_KEYS = {
 };
 const GRADE_COLORS = ["#7058d8", "#4692ed", "#25b8c5", "#42b88a", "#f0b547"];
 const PERFORMANCE_COLORS = ["#42b88a", "#f0b547", "#ee7182"];
-const ASSESSMENT_KEYS = ["exam", "test1", "test2", "groupWork", "projectWork"];
+const DASHBOARD_CLASSES = {
+  Basic: ["Basic 1", "Basic 2", "Basic 3", "Basic 4", "Basic 5", "Basic 6"],
+  JHS: ["JHS 1", "JHS 2", "JHS 3"]
+};
 
 function dashboardStorageArray(key) {
   try {
@@ -50,6 +53,32 @@ function termYear(term) {
   return String(term || "").match(/\b(20\d{2})\b/)?.[1] || "";
 }
 
+function canonicalClassName(value) {
+  const match = String(value || "").trim().match(/^(basic|jhs)\s*([1-6])$/i);
+  if (!match) return String(value || "");
+  const level = match[1].toLocaleLowerCase() === "basic" ? "Basic" : "JHS";
+  const grade = Number(match[2]);
+  return DASHBOARD_CLASSES[level].includes(`${level} ${grade}`) ? `${level} ${grade}` : String(value);
+}
+
+function dashboardStudentLevel(student) {
+  const level = String(student.level || "").trim().toLocaleLowerCase();
+  if (level === "basic") return "Basic";
+  if (level === "jhs") return "JHS";
+  const className = canonicalClassName(student.className);
+  if (className.startsWith("Basic ")) return "Basic";
+  if (className.startsWith("JHS ")) return "JHS";
+  return "";
+}
+
+function canonicalGender(value) {
+  const gender = String(value || "").trim().toLocaleLowerCase();
+  if (gender === "male" || gender === "m") return "Male";
+  if (gender === "female" || gender === "f") return "Female";
+  if (gender === "prefer not to say") return "Prefer not to say";
+  return "";
+}
+
 function loadDashboardData() {
   const savedStudents = dashboardStorageArray(DASHBOARD_STORAGE_KEYS.students);
   const records = dashboardStorageArray(DASHBOARD_STORAGE_KEYS.records) || [];
@@ -67,16 +96,16 @@ function loadDashboardData() {
       id: entry.studentId,
       name: entry.studentName,
       className: entry.className,
-      level: entry.level
+      level: entry.level,
+      gender: entry.gender
     });
   }
-
   const students = [...rosterById.values()].map(student => ({
     id: String(student.id),
     name: String(student.name || "Unnamed student"),
-    className: String(student.className || student.level || "Class not set"),
+    className: canonicalClassName(student.className || student.level || "Class not set"),
     level: String(student.level || ""),
-    gender: student.gender ? String(student.gender) : "",
+    gender: canonicalGender(student.gender),
     records: records.filter(record => record && String(record.studentId) === String(student.id)),
     attendanceRecords: attendance.filter(item => item && String(item.studentId) === String(student.id))
   }));
@@ -111,11 +140,19 @@ function filteredEntries(entries) {
 }
 
 function getFilteredStudents(data = loadDashboardData()) {
+  const selectedLevel = document.getElementById("filter-level").value;
   const selectedClass = document.getElementById("filter-grade").value;
+  const selectedGender = document.getElementById("filter-gender").value;
   const scopedRecords = filteredEntries(data.records);
   const scopedAttendance = filteredEntries(data.attendance);
   return data.students
-    .filter(student => !selectedClass || student.className === selectedClass)
+    .filter(student =>
+      (!selectedLevel || dashboardStudentLevel(student) === selectedLevel) &&
+      (!selectedClass || student.className === selectedClass) &&
+      (!selectedGender || (selectedGender === "__not_recorded"
+        ? !student.gender
+        : student.gender === selectedGender))
+    )
     .map(student => {
       const studentRecords = scopedRecords.filter(record => String(record.studentId) === student.id);
       const subjectScores = new Map();
@@ -308,6 +345,7 @@ function renderStudentDetails(student) {
     <div class="student-detail-stats">
       <div><small>Examination average</small><strong>${percentage(student.examAverage)}</strong></div>
       <div><small>Average attendance recorded</small><strong>${student.attendanceDays === null ? "—" : `${student.attendanceDays.toFixed(1)} days`}</strong></div>
+      <div><small>Gender</small><strong>${dashboardEscape(student.gender || "Not recorded")}</strong></div>
       <div><small>Student ID</small><strong>${dashboardEscape(student.id)}</strong></div>
       <div><small>Terms with saved marks</small><strong>${student.terms.length ? dashboardEscape(student.terms.join(", ")) : "None"}</strong></div>
     </div>
@@ -319,18 +357,20 @@ function renderStudentDetails(student) {
 }
 
 function updateDashboardFilterOptions(data) {
-  const classOptions = [...new Set(data.students.map(student => student.className))].sort((a, b) =>
-    a.localeCompare(b, undefined, { numeric: true })
-  );
   const termSelect = document.getElementById("filter-term");
   const yearSelect = document.getElementById("filter-year");
+  const levelSelect = document.getElementById("filter-level");
+  const selectedLevel = levelSelect.value;
+  const classOptions = selectedLevel
+    ? DASHBOARD_CLASSES[selectedLevel]
+    : [...DASHBOARD_CLASSES.Basic, ...DASHBOARD_CLASSES.JHS];
   const classSelects = [
     document.getElementById("filter-grade"),
     document.getElementById("student-grade-filter")
   ];
   const selectedTerm = termSelect.value;
   const selectedYear = yearSelect.value;
-  const selectedClasses = classSelects.map(select => select.value);
+  const selectedClass = classSelects[0].value;
 
   termSelect.innerHTML = `<option value="">All terms</option>${data.terms.map(term =>
     `<option value="${dashboardEscape(term)}">${dashboardEscape(term)}</option>`
@@ -338,11 +378,11 @@ function updateDashboardFilterOptions(data) {
   yearSelect.innerHTML = `<option value="">All years</option>${data.years.map(year =>
     `<option value="${dashboardEscape(year)}">${dashboardEscape(year)}</option>`
   ).join("")}`;
-  classSelects.forEach((select, index) => {
+  classSelects.forEach(select => {
     select.innerHTML = `<option value="">All classes</option>${classOptions.map(className =>
       `<option value="${dashboardEscape(className)}">${dashboardEscape(className)}</option>`
     ).join("")}`;
-    select.value = classOptions.includes(selectedClasses[index]) ? selectedClasses[index] : "";
+    select.value = classOptions.includes(selectedClass) ? selectedClass : "";
   });
   termSelect.value = data.terms.includes(selectedTerm) ? selectedTerm : "";
   yearSelect.value = data.years.includes(selectedYear) ? selectedYear : "";
@@ -382,7 +422,9 @@ function setupDashboardActions() {
     renderStudentCards(getFilteredStudents(), !expanded);
   });
   document.getElementById("student-grade-filter").addEventListener("change", event => {
-    document.getElementById("filter-grade").value = event.target.value;
+    const className = event.target.value;
+    document.getElementById("filter-grade").value = className;
+    if (className) document.getElementById("filter-level").value = dashboardStudentLevel({ className });
     renderAnalyticsDashboard();
   });
   document.getElementById("student-grid").addEventListener("click", event => {
@@ -417,8 +459,8 @@ function renderAnalyticsDashboard() {
   const examAverage = average(students.map(student => student.examAverage).filter(value => value !== null));
   document.getElementById("kpi-exam-average").textContent = percentage(examAverage);
   document.getElementById("dashboard-scope-label").textContent = students.length
-    ? `${students.length} registered ${students.length === 1 ? "student" : "students"} in current class view`
-    : data.students.length ? "No students match this class filter" : "No students in the register yet";
+    ? `${students.length} registered ${students.length === 1 ? "student" : "students"} match the current filters`
+    : data.students.length ? "No students match these filters" : "No students in the register yet";
   renderPopulationChart(students);
   renderPerformanceChart(students);
   renderPerformers(students);
@@ -431,10 +473,12 @@ function renderAnalyticsDashboard() {
 document.addEventListener("DOMContentLoaded", () => {
   if (document.body.dataset.page !== "overview" || !document.querySelector(".analytics-dashboard")) return;
   setupDashboardActions();
-  ["filter-year", "filter-grade", "filter-term"].forEach(id => {
+  ["filter-year", "filter-level", "filter-grade", "filter-term", "filter-gender"].forEach(id => {
     document.getElementById(id).addEventListener("change", () => {
       if (id === "filter-grade") {
-        document.getElementById("student-grade-filter").value = document.getElementById("filter-grade").value;
+        const className = document.getElementById("filter-grade").value;
+        if (className) document.getElementById("filter-level").value = dashboardStudentLevel({ className });
+        document.getElementById("student-grade-filter").value = className;
       }
       renderAnalyticsDashboard();
     });

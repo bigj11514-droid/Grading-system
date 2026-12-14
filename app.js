@@ -609,21 +609,48 @@ function setupStudents() {
   const render = () => {
     const students = getStudents().sort((a, b) => studentLevel(a.level, a.className).localeCompare(studentLevel(b.level, b.className)) || a.className.localeCompare(b.className) || a.name.localeCompare(b.name));
     document.getElementById("student-count").textContent = students.length;
-    list.innerHTML = students.length ? `<div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Level</th><th>Class</th></tr></thead><tbody>
-      ${students.map(student => `<tr><td><strong>${escapeHTML(student.id)}</strong></td><td>${escapeHTML(student.name)}</td><td>${studentLevel(student.level, student.className)}</td><td>${escapeHTML(student.className)}</td></tr>`).join("")}
+    list.innerHTML = students.length ? `<div class="table-wrap"><table><thead><tr><th>Student ID</th><th>Student name</th><th>Level</th><th>Class</th><th>Gender</th></tr></thead><tbody>
+      ${students.map(student => {
+        const gender = ["Male", "Female", "Prefer not to say"].includes(student.gender) ? student.gender : "";
+        return `<tr><td><strong>${escapeHTML(student.id)}</strong></td><td>${escapeHTML(student.name)}</td><td>${studentLevel(student.level, student.className)}</td><td>${escapeHTML(student.className)}</td>
+        <td><select aria-label="Gender for ${escapeHTML(student.name)}" data-student-gender="${escapeHTML(student.id)}">
+          <option value=""${gender ? "" : " selected"}>Not recorded</option>
+          <option value="Male"${gender === "Male" ? " selected" : ""}>Male</option>
+          <option value="Female"${gender === "Female" ? " selected" : ""}>Female</option>
+          <option value="Prefer not to say"${gender === "Prefer not to say" ? " selected" : ""}>Prefer not to say</option>
+        </select></td></tr>`).join("")}
       </tbody></table></div>` : emptyState("No students registered", "Add a student to create the school roster.");
   };
+  list.addEventListener("change", event => {
+    const genderSelect = event.target.closest("[data-student-gender]");
+    if (!genderSelect) return;
+    const students = getStudents();
+    const updatedStudents = students.map(student => student.id === genderSelect.dataset.studentGender
+      ? { ...student, gender: genderSelect.value }
+      : student
+    );
+    const message = document.getElementById("student-message");
+    if (!writeStorage(STORAGE_KEYS.students, updatedStudents)) {
+      message.textContent = "Could not update this student's gender. Check browser storage and try again.";
+      message.className = "form-message error";
+      render();
+      return;
+    }
+    message.textContent = "Student gender updated.";
+    message.className = "form-message success";
+  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     const data = new FormData(form);
     const name = data.get("name").toString().trim();
     const level = data.get("level").toString();
     const className = data.get("className").toString();
+    const gender = data.get("gender").toString();
     const message = document.getElementById("student-message");
     const students = getStudents();
     const year = new Date().getFullYear();
     const sequence = students.reduce((max, student) => Math.max(max, Number(student.id.match(/^STU-\d{4}-(\d+)$/)?.[1]) || 0), 0) + 1;
-    const student = { id: `STU-${year}-${String(sequence).padStart(4, "0")}`, name, className, level };
+    const student = { id: `STU-${year}-${String(sequence).padStart(4, "0")}`, name, className, level, gender };
     if (!writeStorage(STORAGE_KEYS.students, [...students, student])) {
       message.textContent = "Could not save this student. Check browser storage and try again.";
       message.className = "form-message error";
