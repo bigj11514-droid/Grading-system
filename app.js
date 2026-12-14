@@ -600,11 +600,13 @@ function setupStudents() {
   const classSelect = form.querySelector('[name="className"]');
   const updateClassOptions = () => {
     const level = levelSelect.value;
-    const classes = CLASSES_BY_LEVEL[level] || [];
-    classSelect.innerHTML = `<option value="">${level ? "Choose class" : "Choose level first"}</option>${classes.map(className =>
+    const classes = level ? CLASSES_BY_LEVEL[level] || [] : Object.values(CLASSES_BY_LEVEL).flat();
+    const selectedClass = classes.includes(classSelect.value) ? classSelect.value : "";
+    classSelect.innerHTML = `<option value="">Choose class</option>${classes.map(className =>
       `<option value="${escapeHTML(className)}">${escapeHTML(className)}</option>`
     ).join("")}`;
-    classSelect.disabled = !level;
+    classSelect.disabled = false;
+    classSelect.value = selectedClass;
   };
   const render = () => {
     const students = getStudents().sort((a, b) => studentLevel(a.level, a.className).localeCompare(studentLevel(b.level, b.className)) || a.className.localeCompare(b.className) || a.name.localeCompare(b.name));
@@ -657,11 +659,19 @@ function setupStudents() {
       return;
     }
     form.reset();
+    updateClassOptions();
     document.getElementById("generated-id").textContent = `Student added. ID: ${student.id}`;
     message.textContent = "";
     render();
   });
   levelSelect.addEventListener("change", updateClassOptions);
+  classSelect.addEventListener("change", () => {
+    const level = classSelect.value.startsWith("JHS ") ? "JHS" : classSelect.value.startsWith("Basic ") ? "Basic" : "";
+    if (level && levelSelect.value !== level) {
+      levelSelect.value = level;
+      updateClassOptions();
+    }
+  });
   updateClassOptions();
   render();
 }
