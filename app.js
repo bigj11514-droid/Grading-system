@@ -784,11 +784,14 @@ function setupTeacherSheets() {
       message.className = "form-message error";
       return;
     }
+    const savedSubject = subjectSelect.value;
     message.textContent = hasAttendance && hasScores
-      ? "Attendance and class scores saved."
-      : hasAttendance ? "Attendance saved."
-        : "Class scores saved.";
+      ? `Attendance and ${savedSubject} scores saved. Choose another subject to enter its scores.`
+      : hasScores
+        ? `${savedSubject} scores saved. Choose another subject to enter its scores.`
+        : "Attendance saved.";
     message.className = "form-message success";
+    if (hasScores) subjectSelect.value = "";
     render();
   });
 }
