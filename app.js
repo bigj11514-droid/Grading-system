@@ -5,6 +5,17 @@ const STORAGE_KEYS = {
   attendance: "classmark.attendance",
   teacherName: "classmark.teacherName"
 };
+const DATA_STORAGE_KEYS = Object.values(STORAGE_KEYS);
+const DATA_REFRESHERS = new Set();
+
+function registerDataRefresher(refresh) {
+  DATA_REFRESHERS.add(refresh);
+}
+
+function refreshDataViews(key) {
+  if (key && !DATA_STORAGE_KEYS.includes(key)) return;
+  DATA_REFRESHERS.forEach(refresh => refresh());
+}
 
 const CURRICULUM = {
   Basic: [
@@ -382,6 +393,7 @@ function setupReview() {
         <p class="table-footnote">Showing all ${items.length} class and subject combinations for ${escapeHTML(term)}: ${completeCount} recorded, ${outstanding.length} still need marks.</p>
       `;
   };
+  registerDataRefresher(render);
   termInput.addEventListener("input", render);
   termInput.addEventListener("change", render);
   render();
@@ -402,6 +414,10 @@ function renderDepartments() {
 function setupDepartmentForm() {
   const form = document.getElementById("department-form");
   if (!form) return;
+  registerDataRefresher(() => {
+    updateDepartmentSelects();
+    renderDepartments();
+  });
   form.addEventListener("submit", event => {
     event.preventDefault();
     const data = new FormData(form);
@@ -484,6 +500,10 @@ function renderRecords() {
 function setupRecords() {
   const search = document.getElementById("record-search");
   if (!search) return;
+  registerDataRefresher(() => {
+    updateDepartmentSelects();
+    renderRecords();
+  });
   search.addEventListener("input", renderRecords);
   document.getElementById("record-department").addEventListener("change", renderRecords);
   document.getElementById("records-table").addEventListener("click", event => {
@@ -497,6 +517,20 @@ function setupRecords() {
     }
     renderRecords();
   });
+}
+
+function updateReportTermOptions() {
+  const termSelect = document.getElementById("report-term");
+  if (!termSelect) return;
+  const selectedTerm = termSelect.value;
+  const terms = [...new Set([
+    ...getRecords().map(record => record.term),
+    ...getAttendance().map(item => item.term)
+  ].filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  termSelect.innerHTML = `<option value="">All terms</option>${terms.map(term =>
+    `<option value="${escapeHTML(term)}">${escapeHTML(term)}</option>`
+  ).join("")}`;
+  termSelect.value = terms.includes(selectedTerm) ? selectedTerm : "";
 }
 
 function renderReports() {
@@ -623,6 +657,7 @@ function setupStudents() {
         </select></td></tr>`).join("")}
       </tbody></table></div>` : emptyState("No students registered", "Add a student to create the school roster.");
   };
+  registerDataRefresher(render);
   list.addEventListener("change", event => {
     const genderSelect = event.target.closest("[data-student-gender]");
     if (!genderSelect) return;
@@ -684,6 +719,7 @@ function setupTeacherSheets() {
   const classSelect = document.getElementById("sheet-class");
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
+  let hasUnsavedChanges = false;
   const requested = new URLSearchParams(location.search);
   const students = getStudents();
   const availableLevels = new Set(students.map(student => studentLevel(student.level, student.className)));
@@ -695,10 +731,14 @@ function setupTeacherSheets() {
     const level = levelSelect.value;
     const classes = CLASSES_BY_LEVEL[level] || [];
     const subjects = getSubjects()[level] || [];
+    const selectedClass = classSelect.value;
+    const selectedSubject = subjectSelect.value;
     classSelect.innerHTML = `<option value="">${level ? "Choose class" : "Choose a level first"}</option>${classes.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
     subjectSelect.innerHTML = `<option value="">${level ? subjects.length ? "Choose subject" : "No subjects available" : "Choose a level first"}</option>${subjects.map(subject => `<option value="${escapeHTML(subject)}">${escapeHTML(subject)}</option>`).join("")}`;
     classSelect.disabled = !level;
     subjectSelect.disabled = !level || !subjects.length;
+    classSelect.value = classes.includes(selectedClass) ? selectedClass : "";
+    subjectSelect.value = subjects.includes(selectedSubject) ? selectedSubject : "";
   };
   function render() {
     const level = levelSelect.value;
@@ -722,6 +762,13 @@ function setupTeacherSheets() {
     </tbody></table></div>${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}. Attendance can be entered without selecting a subject.</p>` : emptyState("No students registered for this class", `Check that students are assigned to ${escapeHTML(selectedClass)} in the student register.`)}` : emptyState("Choose a class", "Select a class to load its printable student list.");
     document.getElementById("save-sheet").disabled = !selectedClass || !term || !roster.length;
   }
+  registerDataRefresher(() => {
+    if (!hasUnsavedChanges) {
+      updateChoices();
+      render();
+    }
+  });
+  table.addEventListener("input", () => { hasUnsavedChanges = true; });
   levelSelect.addEventListener("change", () => {
     updateChoices();
     render();
@@ -829,12 +876,14 @@ function setupTeacherSheets() {
         : "Attendance saved.";
     message.className = "form-message success";
     if (hasScores) subjectSelect.value = "";
+    hasUnsavedChanges = false;
     render();
   });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   if (document.getElementById("sidebar")) renderSidebar();
+  window.addEventListener("storage", event => refreshDataViews(event.key));
   setupTeacherProfile();
   getSubjects();
   updateDepartmentSelects();
@@ -848,13 +897,13 @@ document.addEventListener("DOMContentLoaded", () => {
   if (document.body.dataset.page === "departments") renderDepartments();
   if (document.body.dataset.page === "records") renderRecords();
   if (document.body.dataset.page === "reports") {
-    const terms = [...new Set([
-      ...getRecords().map(record => record.term),
-      ...getAttendance().map(item => item.term)
-    ].filter(Boolean))].sort();
-    document.getElementById("report-term").innerHTML = `<option value="">All terms</option>${terms.map(term => `<option>${escapeHTML(term)}</option>`).join("")}`;
+    updateReportTermOptions();
     document.getElementById("report-term").addEventListener("change", renderReports);
     document.getElementById("report-student").addEventListener("change", renderReports);
+    registerDataRefresher(() => {
+      updateReportTermOptions();
+      renderReports();
+    });
     renderReports();
   }
 });
