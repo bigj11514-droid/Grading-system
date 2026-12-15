@@ -884,6 +884,9 @@ function setupTeacherSheets() {
 document.addEventListener("DOMContentLoaded", () => {
   if (document.getElementById("sidebar")) renderSidebar();
   window.addEventListener("storage", event => refreshDataViews(event.key));
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) refreshDataViews();
+  });
   setupTeacherProfile();
   getSubjects();
   updateDepartmentSelects();
@@ -893,7 +896,10 @@ document.addEventListener("DOMContentLoaded", () => {
   setupStudents();
   setupTeacherSheets();
   setupReview();
-  if (document.body.dataset.page === "overview") renderOverview();
+  if (document.body.dataset.page === "overview") {
+    registerDataRefresher(renderOverview);
+    renderOverview();
+  }
   if (document.body.dataset.page === "departments") renderDepartments();
   if (document.body.dataset.page === "records") renderRecords();
   if (document.body.dataset.page === "reports") {

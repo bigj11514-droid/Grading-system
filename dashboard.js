@@ -486,5 +486,8 @@ document.addEventListener("DOMContentLoaded", () => {
   window.addEventListener("storage", event => {
     if (!event.key || Object.values(DASHBOARD_STORAGE_KEYS).includes(event.key)) renderAnalyticsDashboard();
   });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) renderAnalyticsDashboard();
+  });
   renderAnalyticsDashboard();
 });
