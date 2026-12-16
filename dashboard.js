@@ -473,6 +473,10 @@ function renderAnalyticsDashboard() {
 document.addEventListener("DOMContentLoaded", () => {
   if (document.body.dataset.page !== "overview" || !document.querySelector(".analytics-dashboard")) return;
   setupDashboardActions();
+  window.addEventListener("storage", event => {
+    if (event.key && !Object.values(DASHBOARD_STORAGE_KEYS).includes(event.key)) return;
+    renderAnalyticsDashboard();
+  });
   ["filter-year", "filter-level", "filter-grade", "filter-term", "filter-gender"].forEach(id => {
     document.getElementById(id).addEventListener("change", () => {
       if (id === "filter-grade") {
