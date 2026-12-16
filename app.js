@@ -1599,16 +1599,13 @@ function setupStudents() {
           "Supabase is not initialized. Check the project URL and key.",
         );
       }
-      const { error } = await client.from("students").upsert(
-        {
-          student_id: student.id,
-          student_name: student.name,
-          level: student.level,
-          class_name: student.className,
-          gender: student.gender,
-        },
-        { onConflict: "student_id" },
-      );
+      const { error } = await client.from("students").upsert({
+        student_id: student.id,
+        student_name: student.name,
+        level: student.level,
+        class_name: student.className,
+        gender: student.gender,
+      });
       if (error) throw error;
       supabaseStudentsCache = [...supabaseStudentsCache, student];
       form.reset();
