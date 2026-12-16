@@ -48,16 +48,16 @@ const CLASSES_BY_LEVEL = {
   JHS: ["JHS 1", "JHS 2", "JHS 3"],
 };
 const COMPONENTS = [
-  { key: "exam", label: "Exam" },
-  { key: "test1", label: "Test 1" },
-  { key: "test2", label: "Test 2" },
-  { key: "groupWork", label: "Group work" },
-  { key: "projectWork", label: "Project work" },
+  { key: "exam", label: "Exam", max: 50 },
+  { key: "test1", label: "Test 1", max: 15 },
+  { key: "test2", label: "Test 2", max: 15 },
+  { key: "groupWork", label: "Group work", max: 10 },
+  { key: "projectWork", label: "Project work", max: 10 },
 ];
 const CLASS_ACTIVITY_COMPONENTS = COMPONENTS.filter(
   (component) => component.key !== "exam",
 );
-const GES_ASSESSMENT_WEIGHTS = { classActivities: 30, exam: 70 };
+const GES_ASSESSMENT_WEIGHTS = { classActivities: 50, exam: 50 };
 
 function readStorage(key, fallback) {
   try {
@@ -214,7 +214,19 @@ function average(values) {
 }
 
 function recordAverage(record) {
-  return average(COMPONENTS.map((component) => record[component.key]));
+  const recorded = COMPONENTS.filter((component) =>
+    hasScore(record, component.key),
+  );
+  if (!recorded.length) return null;
+  const points = recorded.reduce(
+    (sum, component) => sum + Number(record[component.key]),
+    0,
+  );
+  const maximum = recorded.reduce(
+    (sum, component) => sum + component.max,
+    0,
+  );
+  return (points / maximum) * 100;
 }
 
 function scoreValue(record, key) {
@@ -224,13 +236,15 @@ function scoreValue(record, key) {
 
 function hasScore(record, key) {
   const value = record[key];
+  const component = COMPONENTS.find((item) => item.key === key);
   return (
+    Boolean(component) &&
     value !== null &&
     value !== undefined &&
     value !== "" &&
     Number.isFinite(Number(value)) &&
     Number(value) >= 0 &&
-    Number(value) <= 100
+    Number(value) <= component.max
   );
 }
 
@@ -246,16 +260,14 @@ function terminalReportScores(record) {
   const activityAverage = CLASS_ACTIVITY_COMPONENTS.every((component) =>
     hasScore(record, component.key),
   )
-    ? average(
-        CLASS_ACTIVITY_COMPONENTS.map((component) => record[component.key]),
+    ? CLASS_ACTIVITY_COMPONENTS.reduce(
+        (sum, component) => sum + Number(record[component.key]),
+        0,
       )
     : null;
-  const classActivities =
-    activityAverage === null
-      ? null
-      : (activityAverage * GES_ASSESSMENT_WEIGHTS.classActivities) / 100;
+  const classActivities = activityAverage;
   const exam = hasScore(record, "exam")
-    ? (Number(record.exam) * GES_ASSESSMENT_WEIGHTS.exam) / 100
+    ? Number(record.exam)
     : null;
   const total =
     classActivities === null || exam === null ? null : classActivities + exam;
@@ -1426,7 +1438,7 @@ function setupTeacherSheets() {
     const records = getRecords();
     const attendance = getAttendance();
     table.innerHTML = selectedClass
-      ? `<div class="table-wrap"><table class="teacher-table"><thead><tr><th>#</th><th>Student ID</th><th>Student name</th><th>Attendance (days)</th>${COMPONENTS.map((component) => `<th>${component.label}</th>`).join("")}</tr></thead><tbody>
+      ? `<div class="table-wrap"><table class="teacher-table"><thead><tr><th>#</th><th>Student ID</th><th>Student name</th><th>Attendance (days)</th>${COMPONENTS.map((component) => `<th>${component.label} (max ${component.max})</th>`).join("")}</tr></thead><tbody>
       ${roster
         .map((student, index) => {
           const record = records.find(
@@ -1441,7 +1453,7 @@ function setupTeacherSheets() {
           );
           return `<tr><td>${index + 1}</td><td>${escapeHTML(student.id)}</td><td><strong>${escapeHTML(student.name)}</strong></td>
           <td><input aria-label="Total attendance days for ${escapeHTML(student.name)}" type="number" min="0" max="365" step="1" data-attendance="${escapeHTML(student.id)}" value="${studentAttendance ? escapeHTML(studentAttendance.daysPresent) : ""}"${term ? "" : " disabled"}></td>
-          ${COMPONENTS.map((component) => `<td><input aria-label="${component.label} for ${escapeHTML(student.name)}" type="number" min="0" max="100" step="0.5" data-student="${escapeHTML(student.id)}" data-component="${component.key}" value="${record && record[component.key] !== undefined ? escapeHTML(record[component.key]) : ""}"${subject && term ? "" : " disabled"}></td>`).join("")}</tr>`;
+          ${COMPONENTS.map((component) => `<td><input aria-label="${component.label} (maximum ${component.max} marks) for ${escapeHTML(student.name)}" type="number" min="0" max="${component.max}" step="0.5" data-student="${escapeHTML(student.id)}" data-component="${component.key}" value="${record && record[component.key] !== undefined ? escapeHTML(record[component.key]) : ""}"${subject && term ? "" : " disabled"}></td>`).join("")}</tr>`;
         })
         .join("")}
     </tbody></table></div>${roster.length ? `<p class="table-footnote">${escapeHTML(level)} · ${escapeHTML(selectedClass)} · ${roster.length} students · ${escapeHTML(subject || "Choose a subject")} · ${escapeHTML(term || "Enter a term")}. Attendance can be entered without selecting a subject.</p>` : emptyState("No students registered for this class", `Check that students are assigned to ${escapeHTML(selectedClass)} in the student register.`)}`
@@ -1460,6 +1472,20 @@ function setupTeacherSheets() {
   });
   table.addEventListener("input", () => {
     hasUnsavedChanges = true;
+  });
+  table.addEventListener("input", (event) => {
+    const input = event.target.closest("input[data-student]");
+    if (!input || input.value === "") return;
+    const score = Number(input.value);
+    const component = COMPONENTS.find(
+      (item) => item.key === input.dataset.component,
+    );
+    if (component && Number.isFinite(score) && score > component.max) {
+      input.value = String(component.max);
+      const message = document.getElementById("sheet-message");
+      message.textContent = `${component.label} is limited to ${component.max} marks.`;
+      message.className = "form-message error";
+    }
   });
   levelSelect.addEventListener("change", () => {
     updateChoices();
@@ -1516,17 +1542,25 @@ function setupTeacherSheets() {
       message.className = "form-message error";
       return;
     }
-    if (
-      inputs.some(
-        (input) =>
-          input.value !== "" &&
-          (!Number.isFinite(Number(input.value)) ||
-            Number(input.value) < 0 ||
-            Number(input.value) > 100),
-      )
-    ) {
+    const invalidScore = inputs.find((input) => {
+      if (input.value === "") return false;
+      const component = COMPONENTS.find(
+        (item) => item.key === input.dataset.component,
+      );
+      const score = Number(input.value);
+      return (
+        !component ||
+        !Number.isFinite(score) ||
+        score < 0 ||
+        score > component.max
+      );
+    });
+    if (invalidScore) {
+      const component = COMPONENTS.find(
+        (item) => item.key === invalidScore.dataset.component,
+      );
       message.textContent =
-        "Scores must be numbers from 0 to 100. Leave an assessment blank if it has not been marked yet.";
+        `${component.label} must be from 0 to ${component.max} marks. Leave an assessment blank if it has not been marked yet.`;
       message.className = "form-message error";
       return;
     }
