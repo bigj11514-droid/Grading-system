@@ -1,151 +1,353 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Student Terminal Reports and Rankings | Classmark</title>
-  <meta name="description" content="View student terminal reports, subject marks, class rankings, and school-wide top performers.">
-  <meta name="robots" content="noindex,nofollow">
-  <link rel="stylesheet" href="styles.css">
-  <script src="app.js" defer></script>
-</head>
-<body data-page="reports">
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="index.html" aria-label="Jasper Elite School dashboard">
-        <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
-        <span class="brand-name">Jasper Elite School<small>ACADEMIC INSIGHTS</small></span>
-      </a>
-      <nav class="side-nav" aria-label="Main navigation">
-        <a class="nav-link" href="index.html"><span class="nav-icon" aria-hidden="true">⌂</span><span>Dashboard</span></a>
-        <a class="nav-link" href="admin/students.html"><span class="nav-icon" aria-hidden="true">♙</span><span>Students</span></a>
-        <a class="nav-link" href="teachers/class-lists.html"><span class="nav-icon" aria-hidden="true">▤</span><span>Marking</span></a>
-        <a class="nav-link" href="records.html"><span class="nav-icon" aria-hidden="true">▧</span><span>Records</span></a>
-        <a class="nav-link" href="review.html"><span class="nav-icon" aria-hidden="true">✓</span><span>Review</span></a>
-        <a class="nav-link" href="departments.html"><span class="nav-icon" aria-hidden="true">◫</span><span>Subjects</span></a>
-        <a class="nav-link active" href="reports.html" aria-current="page"><span class="nav-icon" aria-hidden="true">▥</span><span>Reports</span></a>
-        <a class="nav-link" href="login.html"><span class="nav-icon" aria-hidden="true">↪</span><span>Sign in</span></a>
-      </nav>
-      <div class="sidebar-footer"><div class="teacher-avatar" aria-hidden="true">JS</div><div><strong>School workspace</strong><small>Academic management</small></div></div>
-    </aside>
-    <main class="main-content">
-      <header class="page-header">
-        <div><p class="eyebrow">STUDENT PERFORMANCE</p><h1>Terminal reports</h1><p class="page-subtitle">View student results and rank the top three in subjects, classes and the whole school.</p></div>
-        <button class="button button-secondary" id="export-report" type="button">↓ <span>Export CSV</span></button>
-      </header>
-      <section class="panel report-filters">
-        <label class="field"><span>Academic term</span><select id="report-term"><option value="">All terms</option></select></label>
-        <label class="field"><span>Student report</span><select id="report-student"><option value="">Choose a student</option></select></label>
-      </section>
-      <section class="panel">
-        <div class="panel-heading"><div><h2>Student terminal report</h2><p class="panel-subtitle">Subject marks, overall average, and total attendance for the selected term.</p></div><button class="button button-secondary no-print" type="button" onclick="window.print()" target="_self">Print report</button></div>
-        <div id="report-card"></div>
-      </section>
-      <section class="panel rankings-panel">
-        <div class="panel-heading"><div><h2>Top three rankings</h2><p class="panel-subtitle">Equal-weighted average of recorded assessment marks. Ties share the same score ordering.</p></div></div>
-        <div id="overall-rankings" class="rankings-grid"></div>
-      </section>
-      <article id="blank-terminal-template" class="blank-terminal-template" aria-label="Blank GES basic school terminal report">
-        <header class="terminal-template-header">
-          <div><h1>Student Terminal Report</h1><p>Ghana Education Service · Basic School (KG-JHS)</p></div>
-          <div class="terminal-logo-placeholder">School Logo<br>(placeholder)</div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Student Terminal Reports and Rankings | Classmark</title>
+    <meta
+      name="description"
+      content="View student terminal reports, subject marks, class rankings, and school-wide top performers."
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body data-page="reports">
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a
+          class="brand"
+          href="index.html"
+          aria-label="Jasper Elite School dashboard"
+        >
+          <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
+          <span class="brand-name"
+            >Jasper Elite School<small>ACADEMIC INSIGHTS</small></span
+          >
+        </a>
+        <nav class="side-nav" aria-label="Main navigation">
+          <a class="nav-link" href="index.html"
+            ><span class="nav-icon" aria-hidden="true">⌂</span
+            ><span>Dashboard</span></a
+          >
+          <a class="nav-link" href="admin/students.html"
+            ><span class="nav-icon" aria-hidden="true">♙</span
+            ><span>Students</span></a
+          >
+          <a class="nav-link" href="teachers/class-lists.html"
+            ><span class="nav-icon" aria-hidden="true">▤</span
+            ><span>Marking</span></a
+          >
+          <a class="nav-link" href="records.html"
+            ><span class="nav-icon" aria-hidden="true">▧</span
+            ><span>Records</span></a
+          >
+          <a class="nav-link" href="review.html"
+            ><span class="nav-icon" aria-hidden="true">✓</span
+            ><span>Review</span></a
+          >
+          <a class="nav-link" href="departments.html"
+            ><span class="nav-icon" aria-hidden="true">◫</span
+            ><span>Subjects</span></a
+          >
+          <a class="nav-link active" href="reports.html" aria-current="page"
+            ><span class="nav-icon" aria-hidden="true">▥</span
+            ><span>Reports</span></a
+          >
+          <a class="nav-link" href="login.html"
+            ><span class="nav-icon" aria-hidden="true">↪</span
+            ><span>Sign in</span></a
+          >
+        </nav>
+        <div class="sidebar-footer">
+          <div class="teacher-avatar" aria-hidden="true">JS</div>
+          <div>
+            <strong>School workspace</strong><small>Academic management</small>
+          </div>
+        </div>
+      </aside>
+      <main class="main-content">
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">STUDENT PERFORMANCE</p>
+            <h1>Terminal reports</h1>
+            <p class="page-subtitle">
+              View student results and rank the top three in subjects, classes
+              and the whole school.
+            </p>
+          </div>
+          <button
+            class="button button-secondary"
+            id="export-report"
+            type="button"
+          >
+            ↓ <span>Export CSV</span>
+          </button>
         </header>
-
-        <section class="terminal-template-section">
-          <h2>1. School Information Section</h2>
-          <div class="terminal-template-fields">
-            <p>- School Name: <span class="terminal-blank-space"></span></p>
-            <p>- School Logo: <span class="terminal-blank-space"></span></p>
-            <p>- Address: <span class="terminal-blank-space"></span></p>
-            <p>- Academic Year: <span class="terminal-blank-space"></span></p>
-            <p>- Term: <span class="terminal-blank-space"></span></p>
-            <p>- Headteacher/Proprietor: <span class="terminal-blank-space"></span></p>
+        <section class="panel report-filters">
+          <label class="field"
+            ><span>Academic term</span
+            ><select id="report-term">
+              <option value="">All terms</option>
+            </select></label
+          >
+          <label class="field"
+            ><span>Student report</span
+            ><select id="report-student">
+              <option value="">Choose a student</option>
+            </select></label
+          >
+        </section>
+        <section class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Student terminal report</h2>
+              <p class="panel-subtitle">
+                Subject marks, overall average, and total attendance for the
+                selected term.
+              </p>
+            </div>
+            <button
+              class="button button-secondary no-print"
+              type="button"
+              onclick="window.print()"
+              target="_self"
+            >
+              Print report
+            </button>
           </div>
+          <div id="report-card"></div>
         </section>
-
-        <section class="terminal-template-section">
-          <h2>2. Learner Information Section</h2>
-          <div class="terminal-template-fields">
-            <p>- Student Name: <span class="terminal-blank-space"></span></p>
-            <p>- Class: <span class="terminal-blank-space"></span></p>
-            <p>- Admission Number: <span class="terminal-blank-space"></span></p>
-            <p>- Gender: <span class="terminal-blank-space"></span></p>
+        <section class="panel rankings-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Top three rankings</h2>
+              <p class="panel-subtitle">
+                Equal-weighted average of recorded assessment marks. Ties share
+                the same score ordering.
+              </p>
+            </div>
           </div>
+          <div id="overall-rankings" class="rankings-grid"></div>
         </section>
+        <article
+          id="blank-terminal-template"
+          class="blank-terminal-template"
+          aria-label="Blank GES basic school terminal report"
+        >
+          <header class="terminal-template-header">
+            <div>
+              <h1>Student Terminal Report</h1>
+              <p>Ghana Education Service · Basic School (KG-JHS)</p>
+            </div>
+            <div class="terminal-logo-placeholder">
+              School Logo<br />(placeholder)
+            </div>
+          </header>
 
-        <section class="terminal-template-section">
-          <h2>3. Subject Performance Table</h2>
-          <table class="blank-subject-table">
-            <thead><tr><th>Subject</th><th>SBA Score</th><th>Exam Score</th><th>Total Score</th><th>Grade</th></tr></thead>
-            <tbody>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-              <tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>
-            </tbody>
-          </table>
-        </section>
+          <section class="terminal-template-section">
+            <h2>1. School Information Section</h2>
+            <div class="terminal-template-fields">
+              <p>- School Name: <span class="terminal-blank-space"></span></p>
+              <p>- School Logo: <span class="terminal-blank-space"></span></p>
+              <p>- Address: <span class="terminal-blank-space"></span></p>
+              <p>- Academic Year: <span class="terminal-blank-space"></span></p>
+              <p>- Term: <span class="terminal-blank-space"></span></p>
+              <p>
+                - Headteacher/Proprietor:
+                <span class="terminal-blank-space"></span>
+              </p>
+            </div>
+          </section>
 
-        <section class="terminal-template-section">
-          <h2>4. Overall Performance Summary</h2>
-          <div class="terminal-template-fields">
-            <p>- Total Score: <span class="terminal-blank-space"></span></p>
-            <p>- Average Score: <span class="terminal-blank-space"></span></p>
-            <p>- Class Position (if applicable): <span class="terminal-blank-space"></span></p>
-            <p>- Best Six (JHS only): <span class="terminal-blank-space"></span></p>
-            <p>- Aggregate (JHS only): <span class="terminal-blank-space"></span></p>
-          </div>
-        </section>
+          <section class="terminal-template-section">
+            <h2>2. Learner Information Section</h2>
+            <div class="terminal-template-fields">
+              <p>- Student Name: <span class="terminal-blank-space"></span></p>
+              <p>- Class: <span class="terminal-blank-space"></span></p>
+              <p>
+                - Admission Number: <span class="terminal-blank-space"></span>
+              </p>
+              <p>- Gender: <span class="terminal-blank-space"></span></p>
+            </div>
+          </section>
 
-        <section class="terminal-template-section">
-          <h2>5. Conduct, Interests &amp; Attitude</h2>
-          <div class="terminal-template-fields terminal-template-fields-single">
-            <p>- Conduct: <span class="terminal-blank-space"></span></p>
-            <p>- Interests/Talents: <span class="terminal-blank-space"></span></p>
-            <p>- Attitude Towards Learning: <span class="terminal-blank-space"></span></p>
-          </div>
-        </section>
+          <section class="terminal-template-section">
+            <h2>3. Subject Performance Table</h2>
+            <table class="blank-subject-table">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>SBA Score</th>
+                  <th>Exam Score</th>
+                  <th>Total Score</th>
+                  <th>Grade</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+                <tr>
+                  <td>&nbsp;</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
 
-        <section class="terminal-template-section terminal-remarks-section">
-          <h2>6. Teacher's Remarks</h2>
-          <p>Teacher's Remarks:</p>
-          <div class="terminal-remarks-line"></div>
-          <div class="terminal-remarks-line"></div>
-        </section>
+          <section class="terminal-template-section">
+            <h2>4. Overall Performance Summary</h2>
+            <div class="terminal-template-fields">
+              <p>- Total Score: <span class="terminal-blank-space"></span></p>
+              <p>- Average Score: <span class="terminal-blank-space"></span></p>
+              <p>
+                - Class Position (if applicable):
+                <span class="terminal-blank-space"></span>
+              </p>
+              <p>
+                - Best Six (JHS only):
+                <span class="terminal-blank-space"></span>
+              </p>
+              <p>
+                - Aggregate (JHS only):
+                <span class="terminal-blank-space"></span>
+              </p>
+            </div>
+          </section>
 
-        <section class="terminal-template-section terminal-remarks-section">
-          <h2>7. Headteacher/Proprietor's Remarks</h2>
-          <p>Headteacher/Proprietor's Remarks:</p>
-          <div class="terminal-remarks-line"></div>
-          <div class="terminal-remarks-line"></div>
-        </section>
+          <section class="terminal-template-section">
+            <h2>5. Conduct, Interests &amp; Attitude</h2>
+            <div
+              class="terminal-template-fields terminal-template-fields-single"
+            >
+              <p>- Conduct: <span class="terminal-blank-space"></span></p>
+              <p>
+                - Interests/Talents: <span class="terminal-blank-space"></span>
+              </p>
+              <p>
+                - Attitude Towards Learning:
+                <span class="terminal-blank-space"></span>
+              </p>
+            </div>
+          </section>
 
-        <section class="terminal-template-section">
-          <h2>8. Attendance Record</h2>
-          <div class="terminal-template-fields terminal-template-fields-single">
-            <p>- Days Present: <span class="terminal-blank-space"></span></p>
-            <p>- Days Absent: <span class="terminal-blank-space"></span></p>
-            <p>- Days Late: <span class="terminal-blank-space"></span></p>
-          </div>
-        </section>
+          <section class="terminal-template-section terminal-remarks-section">
+            <h2>6. Teacher's Remarks</h2>
+            <p>Teacher's Remarks:</p>
+            <div class="terminal-remarks-line"></div>
+            <div class="terminal-remarks-line"></div>
+          </section>
 
-        <section class="terminal-template-section">
-          <h2>9. Signatures</h2>
-          <div class="terminal-template-fields terminal-template-fields-single">
-            <p>- Class Teacher's Signature: <span class="terminal-blank-space"></span></p>
-            <p>- Headteacher/Proprietor's Signature: <span class="terminal-blank-space"></span></p>
-            <p>- Parent/Guardian's Signature (optional): <span class="terminal-blank-space"></span></p>
-          </div>
-        </section>
-      </article>
-    </main>
-  </div>
-</body>
+          <section class="terminal-template-section terminal-remarks-section">
+            <h2>7. Headteacher/Proprietor's Remarks</h2>
+            <p>Headteacher/Proprietor's Remarks:</p>
+            <div class="terminal-remarks-line"></div>
+            <div class="terminal-remarks-line"></div>
+          </section>
+
+          <section class="terminal-template-section">
+            <h2>8. Attendance Record</h2>
+            <div
+              class="terminal-template-fields terminal-template-fields-single"
+            >
+              <p>- Days Present: <span class="terminal-blank-space"></span></p>
+              <p>- Days Absent: <span class="terminal-blank-space"></span></p>
+              <p>- Days Late: <span class="terminal-blank-space"></span></p>
+            </div>
+          </section>
+
+          <section class="terminal-template-section">
+            <h2>9. Signatures</h2>
+            <div
+              class="terminal-template-fields terminal-template-fields-single"
+            >
+              <p>
+                - Class Teacher's Signature:
+                <span class="terminal-blank-space"></span>
+              </p>
+              <p>
+                - Headteacher/Proprietor's Signature:
+                <span class="terminal-blank-space"></span>
+              </p>
+              <p>
+                - Parent/Guardian's Signature (optional):
+                <span class="terminal-blank-space"></span>
+              </p>
+            </div>
+          </section>
+        </article>
+      </main>
+    </div>
+  </body>
 </html>

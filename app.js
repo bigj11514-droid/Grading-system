@@ -926,18 +926,17 @@ function renderReports() {
     <p class="attendance-summary"><strong>Total attendance:</strong> ${studentAttendance ? `${studentAttendance.daysPresent} days present` : "Not recorded"}</p>
     ${
       report.length
-        ? `<div class="table-wrap"><table class="terminal-report-table"><thead><tr><th>Subject</th><th>Class activity marks</th><th>Class activities /30</th><th>Exam /70</th><th>Total /100</th><th>Grade</th></tr></thead><tbody>
+        ? `<div class="table-wrap"><table class="terminal-report-table"><thead><tr><th>Subject</th><th>Class Core /30</th><th>Exam /70</th><th>Total /100</th><th>Grade</th></tr></thead><tbody>
       ${report
         .map((record) => {
           const scores = terminalReportScores(record);
           return `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>
-        <td><div class="terminal-activities">${CLASS_ACTIVITY_COMPONENTS.map((component) => `<span><strong>${escapeHTML(component.label)}</strong> ${scoreValue(record, component.key)}</span>`).join("")}</div></td>
         <td>${formatWeightedScore(scores.classActivities, GES_ASSESSMENT_WEIGHTS.classActivities)}</td>
         <td>${formatWeightedScore(scores.exam, GES_ASSESSMENT_WEIGHTS.exam)}</td>
         <td><strong>${formatWeightedScore(scores.total, 100)}</strong></td><td><strong>${scores.grade}</strong></td></tr>`;
         })
         .join("")}
-    </tbody></table></div><p class="table-footnote">Final score = class activities (30%) + examination (70%). The four class activities share the 30% equally. Grades: A 80-100, B 70-79, C 60-69, D 50-59, E below 50.</p>`
+    </tbody></table></div><p class="table-footnote">Final score = Class Core (30%) + Examination (70%). Grades: A 80-100, B 70-79, C 60-69, D 50-59, E below 50.</p>`
         : emptyState(
             "No subject scores recorded",
             "Attendance is available for this student, but no subject scores have been recorded for this term.",
