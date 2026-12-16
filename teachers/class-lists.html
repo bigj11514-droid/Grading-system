@@ -30,14 +30,10 @@
     </aside>
     <main class="main-content">
       <header class="page-header">
-        <div><p class="eyebrow">TEACHER WORKSPACE</p><h1>Class score sheets</h1><p class="page-subtitle">Choose the workflow that matches how you teach, then enter marks or attendance for your class.</p></div>
+        <div><p class="eyebrow">TEACHER WORKSPACE</p><h1>Class score sheets</h1><p class="page-subtitle">Choose a class and subject, enter marks, or print a class list for paper marking.</p></div>
         <button class="button button-secondary no-print" type="button" onclick="window.print()" target="_self">⎙ <span>Print class list</span></button>
       </header>
       <section class="panel no-print">
-        <div class="sheet-workflow">
-          <label class="field" for="sheet-teaching-mode"><span>How do you teach?</span><select id="sheet-teaching-mode"><option value="class">Class teacher · one class, many subjects</option><option value="subject">Subject teacher · one subject, many classes</option></select></label>
-          <p id="sheet-workflow-help" class="sheet-workflow-help" aria-live="polite">Choose your class and enter its subjects one at a time. After saving, the class stays selected and you can choose the next subject.</p>
-        </div>
         <div class="sheet-filters">
           <label class="field"><span>School level</span><select id="sheet-level" required><option value="">Choose level</option><option>Basic</option><option>JHS</option></select></label>
           <label class="field"><span>Class</span><select id="sheet-class" required><option value="">Choose class</option></select></label>

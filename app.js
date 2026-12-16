@@ -1,3 +1,31 @@
+// This site currently uses plain browser scripts without an npm bundler.
+// Load Supabase as an ES module only after real project credentials are added,
+// so the existing app continues to run with these placeholders in place.
+const SUPABASE_URL = "https://gwjibeptggbyeganpfsg.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or";
+let supabase = null;
+
+async function initializeSupabaseClient() {
+  if (
+    !SUPABASE_URL ||
+    SUPABASE_URL === "YOUR_URL" ||
+    !SUPABASE_PUBLISHABLE_KEY ||
+    SUPABASE_PUBLISHABLE_KEY === "YOUR_ANON_KEY"
+  ) {
+    return;
+  }
+
+  const { createClient } = await import(
+    "https://esm.sh/@supabase/supabase-js@2"
+  );
+  supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  window.supabase = supabase;
+}
+
+initializeSupabaseClient().catch((error) => {
+  console.error("Could not initialize Supabase.", error);
+});
+
 const STORAGE_KEYS = {
   departments: "classmark.departments",
   records: "classmark.records",
@@ -1396,30 +1424,9 @@ function setupTeacherSheets() {
   const classSelect = document.getElementById("sheet-class");
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
-  const teachingModeSelect = document.getElementById("sheet-teaching-mode");
-  const workflowHelp = document.getElementById("sheet-workflow-help");
   let hasUnsavedChanges = false;
   const saveButton = document.getElementById("save-sheet");
   const message = document.getElementById("sheet-message");
-  const requested = new URLSearchParams(location.search);
-  const savedTeachingMode = readStorage(
-    "classmark.teacherWorkflow",
-    "class",
-  );
-  teachingModeSelect.value = ["class", "subject"].includes(
-    requested.get("mode"),
-  )
-    ? requested.get("mode")
-    : ["class", "subject"].includes(savedTeachingMode)
-      ? savedTeachingMode
-      : "class";
-  function updateWorkflowHelp() {
-    workflowHelp.textContent =
-      teachingModeSelect.value === "subject"
-        ? "Choose your subject and class. After saving, the subject stays selected so you can move to the next class."
-        : "Choose your class and enter its subjects one at a time. After saving, the class stays selected so you can choose the next subject.";
-  }
-  updateWorkflowHelp();
   function updateScoreValidity() {
     const scoreInputs = [...table.querySelectorAll("input[data-student]")];
     let firstInvalid = null;
@@ -1543,10 +1550,6 @@ function setupTeacherSheets() {
   table.addEventListener("input", () => {
     hasUnsavedChanges = true;
     updateScoreValidity();
-  });
-  teachingModeSelect.addEventListener("change", () => {
-    writeStorage("classmark.teacherWorkflow", teachingModeSelect.value);
-    updateWorkflowHelp();
   });
   levelSelect.addEventListener("change", () => {
     updateChoices();
@@ -1713,22 +1716,14 @@ function setupTeacherSheets() {
       return;
     }
     const savedSubject = subjectSelect.value;
-    const continueBy =
-      teachingModeSelect.value === "subject" ? "class" : "subject";
     message.textContent =
       hasAttendance && hasScores
-        ? `Attendance and ${savedSubject} scores saved. Choose another ${continueBy} to continue.`
+        ? `Attendance and ${savedSubject} scores saved. Choose another subject to enter its scores.`
         : hasScores
-          ? `${savedSubject} scores saved. Choose another ${continueBy} to continue.`
+          ? `${savedSubject} scores saved. Choose another subject to enter its scores.`
           : "Attendance saved.";
     message.className = "form-message success";
-    if (hasScores) {
-      if (teachingModeSelect.value === "subject") {
-        classSelect.value = "";
-      } else {
-        subjectSelect.value = "";
-      }
-    }
+    if (hasScores) subjectSelect.value = "";
     hasUnsavedChanges = false;
     render();
   });
