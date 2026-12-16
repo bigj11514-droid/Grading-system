@@ -1652,6 +1652,7 @@ function setupTeacherSheets() {
   const classSelect = document.getElementById("sheet-class");
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
+  const requested = new URLSearchParams(window.location.search);
   let hasUnsavedChanges = false;
   const saveButton = document.getElementById("save-sheet");
   const message = document.getElementById("sheet-message");
