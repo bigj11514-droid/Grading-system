@@ -48,6 +48,24 @@ function refreshDataViews(key) {
   window.dispatchEvent(new CustomEvent("classmark:data-updated"));
 }
 
+function showSupabaseStatus(message, isError = false) {
+  const main = document.querySelector("main");
+  if (!main) return;
+  let status = document.getElementById("supabase-sync-status");
+  if (!status) {
+    status = document.createElement("div");
+    status.id = "supabase-sync-status";
+    status.setAttribute("role", isError ? "alert" : "status");
+    status.style.cssText = "margin:12px 0;padding:10px 14px;border-radius:8px;font-size:14px;background:#eef5ff;color:#23466f;border:1px solid #cbdcf2";
+    main.prepend(status);
+  }
+  status.setAttribute("role", isError ? "alert" : "status");
+  status.textContent = message;
+  status.style.background = isError ? "#fff0f0" : "#eef5ff";
+  status.style.color = isError ? "#8b2525" : "#23466f";
+  status.style.borderColor = isError ? "#efc4c4" : "#cbdcf2";
+}
+
 const CURRICULUM = {
   Basic: [
     "English Language",
@@ -1997,15 +2015,29 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (document.getElementById("sidebar")) renderSidebar();
   window.addEventListener("storage", (event) => refreshDataViews(event.key));
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) refreshDataViews();
+    if (!event.persisted) return;
+    loadSupabaseSchoolData()
+      .then(() => {
+        supabaseDataLoadError = null;
+        showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
+        refreshDataViews();
+      })
+      .catch((error) => {
+        supabaseDataLoadError = error;
+        console.error("Could not refresh school data from Supabase.", error);
+        showSupabaseStatus(`Could not load data from Supabase: ${error.message || "check the required tables and read policies."}`, true);
+      });
   });
   try {
     await supabaseInitialization;
     await loadSupabaseSchoolData();
+    supabaseDataLoadError = null;
+    showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
     window.dispatchEvent(new CustomEvent("classmark:data-updated"));
   } catch (error) {
     supabaseDataLoadError = error;
     console.error("Could not load school data from Supabase.", error);
+    showSupabaseStatus(`Could not load data from Supabase: ${error.message || "check the required tables and read policies."}`, true);
   }
   setupTeacherProfile();
   getSubjects();

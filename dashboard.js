@@ -1,6 +1,8 @@
 const DASHBOARD_SUPABASE_URL = "https://gwjibeptggbyeganpfsg.supabase.co";
 const DASHBOARD_SUPABASE_KEY = "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or";
-let dashboardData = { students: [], records: [], attendance: [], terms: [], years: [] };
+let dashboardData = {
+  students: [], records: [], attendance: [], subjects: [], teacherName: "", terms: [], years: [],
+};
 const GRADE_COLORS = ["#7058d8", "#4692ed", "#25b8c5", "#42b88a", "#f0b547"];
 const PERFORMANCE_COLORS = ["#42b88a", "#f0b547", "#ee7182"];
 const DASHBOARD_CLASSES = {
@@ -85,34 +87,48 @@ function loadDashboardData() {
   return dashboardData;
 }
 
+async function fetchAllDashboardRows(client, table, columns) {
+  const pageSize = 1000;
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .from(table)
+      .select(columns)
+      .range(offset, offset + pageSize - 1);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) return rows;
+  }
+}
+
 async function refreshDashboardData() {
   try {
     const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
     const client = window.supabase || createClient(DASHBOARD_SUPABASE_URL, DASHBOARD_SUPABASE_KEY);
-    const [studentResult, scoreResult, attendanceResult] = await Promise.all([
-      client.from("students").select("student_id, student_name, level, class_name, gender"),
-      client.from("scores").select("*"),
-      client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+    const [studentRows, scoreRows, attendanceRows, subjectRows, profileRows] = await Promise.all([
+      fetchAllDashboardRows(client, "students", "student_id, student_name, level, class_name, gender"),
+      fetchAllDashboardRows(client, "scores", "*"),
+      fetchAllDashboardRows(client, "attendance", "student_id, student_name, class_name, level, term, days_present, updated_at"),
+      fetchAllDashboardRows(client, "subjects", "level, subject_name"),
+      fetchAllDashboardRows(client, "teacher_profiles", "profile_id, teacher_name"),
     ]);
-    for (const result of [studentResult, scoreResult, attendanceResult]) {
-      if (result.error) throw result.error;
-    }
-    const savedStudents = (studentResult.data || []).map((student) => ({
+    const savedStudents = studentRows.map((student) => ({
       id: student.student_id, name: student.student_name, level: student.level,
       className: student.class_name, gender: student.gender,
     }));
-    const records = (scoreResult.data || []).map((record) => ({
+    const records = scoreRows.map((record) => ({
       studentId: record.student_id, studentName: record.student_name,
       className: record.class_name, level: record.level, term: record.term,
       exam: record.exam, test1: record.test1, test2: record.test2,
       groupWork: record.group_work, projectWork: record.project_work,
+      department: record.subject,
     }));
-    const attendance = (attendanceResult.data || []).map((item) => ({
+    const attendance = attendanceRows.map((item) => ({
       studentId: item.student_id, studentName: item.student_name,
       className: item.class_name, level: item.level, term: item.term,
       daysPresent: item.days_present,
     }));
-  const rosterById = new Map();
+    const rosterById = new Map();
 
   if (savedStudents) {
     savedStudents.forEach((student) => {
@@ -161,12 +177,20 @@ async function refreshDashboardData() {
     ),
   ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const years = [...new Set(terms.map(termYear).filter(Boolean))].sort();
-    dashboardData = { students, records, attendance, terms, years };
+    dashboardData = {
+      students,
+      records,
+      attendance,
+      subjects: subjectRows,
+      teacherName: profileRows.find((profile) => profile.profile_id === "default")?.teacher_name || "",
+      terms,
+      years,
+    };
     renderAnalyticsDashboard();
   } catch (error) {
     console.error("Could not load dashboard data from Supabase.", error);
     const updated = document.getElementById("dashboard-updated");
-    if (updated) updated.textContent = "Could not load data from Supabase";
+    if (updated) updated.textContent = `Could not load dashboard data from Supabase: ${error.message || "check the Supabase tables and read policies."}`;
   }
 }
 
@@ -683,7 +707,7 @@ function renderAnalyticsDashboard() {
   const greeting =
     hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   document.getElementById("dashboard-greeting").textContent =
-    `${greeting}, Principal Carter`;
+    `${greeting}, ${data.teacherName || "Principal Carter"}`;
   document.getElementById("kpi-student-total").textContent =
     students.length.toLocaleString();
   document.getElementById("kpi-attendance").textContent =
@@ -710,7 +734,7 @@ function renderAnalyticsDashboard() {
     minute: "2-digit",
   }).format(new Date());
   document.getElementById("dashboard-updated").textContent =
-    `Loaded from Supabase · Refreshed ${lastUpdated}`;
+    `Loaded ${data.students.length} students, ${data.records.length} scores, ${data.attendance.length} attendance entries, and ${data.subjects.length} subjects from Supabase · Refreshed ${lastUpdated}`;
 }
 
 document.addEventListener("DOMContentLoaded", () => {
