@@ -4,6 +4,7 @@
 const SUPABASE_URL = "https://gwjibeptggbyeganpfsg.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or";
 let supabase = null;
+let supabaseInitialization;
 
 async function initializeSupabaseClient() {
   if (
@@ -22,7 +23,8 @@ async function initializeSupabaseClient() {
   window.supabase = supabase;
 }
 
-initializeSupabaseClient().catch((error) => {
+supabaseInitialization = initializeSupabaseClient();
+supabaseInitialization.catch((error) => {
   console.error("Could not initialize Supabase.", error);
 });
 
@@ -86,6 +88,199 @@ const CLASS_ACTIVITY_COMPONENTS = COMPONENTS.filter(
   (component) => component.key !== "exam",
 );
 const GES_ASSESSMENT_WEIGHTS = { classActivities: 50, exam: 50 };
+let supabaseRecordsCache = [];
+let supabaseSubjectRows = [];
+let supabaseSubjectsLoaded = false;
+let supabaseTeacherName = "";
+let supabaseDataLoadError = null;
+let supabaseStudentsCache = [];
+let supabaseAttendanceCache = [];
+
+function scoreFromSupabase(row) {
+  return {
+    id: row.record_id,
+    studentId: row.student_id,
+    studentName: row.student_name,
+    className: row.class_name,
+    level: row.level,
+    department: row.subject,
+    term: row.term,
+    test1: row.test1,
+    test2: row.test2,
+    groupWork: row.group_work,
+    projectWork: row.project_work,
+    exam: row.exam,
+    createdAt: row.created_at,
+  };
+}
+
+function scoreToSupabase(record) {
+  return {
+    record_id: record.id,
+    student_id: record.studentId,
+    student_name: record.studentName,
+    class_name: record.className,
+    level: record.level,
+    subject: record.department,
+    term: record.term,
+    test1: record.test1 ?? null,
+    test2: record.test2 ?? null,
+    group_work: record.groupWork ?? null,
+    project_work: record.projectWork ?? null,
+    exam: record.exam ?? null,
+    created_at: record.createdAt || new Date().toISOString(),
+  };
+}
+
+async function loadSupabaseSchoolData() {
+  const client = supabase || (await supabaseInitialization);
+  if (!client) throw new Error("Supabase is not initialized.");
+
+  let [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
+    client.from("scores").select("*"),
+    client.from("subjects").select("level, subject_name"),
+    client
+      .from("teacher_profiles")
+      .select("teacher_name")
+      .eq("profile_id", "default")
+      .limit(1),
+    client.from("students").select("student_id, student_name, level, class_name, gender"),
+    client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+  ]);
+  for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
+    if (result.error) throw result.error;
+  }
+
+  const legacyRecords = readStorage(STORAGE_KEYS.records, []);
+  const existingRecordIds = new Set(
+    (scoreResult.data || []).map((row) => row.record_id),
+  );
+  const recordsToMigrate = Array.isArray(legacyRecords)
+    ? legacyRecords
+        .filter((record) => !existingRecordIds.has(record.id))
+        .map(scoreToSupabase)
+    : [];
+  const legacyDepartments = readStorage(STORAGE_KEYS.departments, null);
+  const legacyDepartmentRows = Array.isArray(legacyDepartments)
+    ? legacyDepartments.map((subject) => ({ level: "Basic", subject_name: subject }))
+    : SCHOOL_LEVELS.flatMap((level) =>
+        (Array.isArray(legacyDepartments?.[level])
+          ? legacyDepartments[level]
+          : []
+        ).map((subject) => ({ level, subject_name: subject })),
+      );
+  if (!(subjectResult.data || []).length && !legacyDepartmentRows.length) {
+    legacyDepartmentRows.push(
+      ...SCHOOL_LEVELS.flatMap((level) =>
+        CURRICULUM[level].map((subject_name) => ({ level, subject_name })),
+      ),
+    );
+  }
+  const existingSubjects = new Set(
+    (subjectResult.data || []).map((row) => `${row.level}\u0000${row.subject_name}`),
+  );
+  const subjectsToMigrate = legacyDepartmentRows.filter(
+    (row) => !existingSubjects.has(`${row.level}\u0000${row.subject_name}`),
+  );
+  const legacyTeacherName = readStorage(STORAGE_KEYS.teacherName, "");
+  const legacyStudents = readStorage(STORAGE_KEYS.students, []);
+  const legacyAttendance = readStorage(STORAGE_KEYS.attendance, []);
+  const hasTeacherProfile = (profileResult.data || []).length > 0;
+  const existingStudentIds = new Set((studentResult.data || []).map((row) => row.student_id));
+  const studentsToMigrate = (Array.isArray(legacyStudents) ? legacyStudents : [])
+    .filter((student) => !existingStudentIds.has(String(student.id ?? student.studentId ?? "")))
+    .map((student) => ({
+      student_id: String(student.id ?? student.studentId ?? ""),
+      student_name: String(student.name ?? student.studentName ?? ""),
+      level: studentLevel(student.level, student.className),
+      class_name: String(student.className ?? ""),
+      gender: student.gender || null,
+    }))
+    .filter((student) => student.student_id && student.student_name);
+  const existingAttendanceIds = new Set((attendanceResult.data || []).map((row) => `${row.student_id}\u0000${row.term}`));
+  const attendanceToMigrate = (Array.isArray(legacyAttendance) ? legacyAttendance : [])
+    .filter((item) => !existingAttendanceIds.has(`${item.studentId}\u0000${item.term}`))
+    .map((item) => ({
+      student_id: item.studentId,
+      student_name: item.studentName,
+      class_name: item.className,
+      level: item.level,
+      term: item.term,
+      days_present: item.daysPresent,
+      updated_at: item.updatedAt || new Date().toISOString(),
+    }));
+
+  if (recordsToMigrate.length) {
+    const { error } = await client
+      .from("scores")
+      .upsert(recordsToMigrate, { onConflict: "record_id" });
+    if (error) throw error;
+  }
+  if (subjectsToMigrate.length) {
+    const { error } = await client
+      .from("subjects")
+      .upsert(subjectsToMigrate, { onConflict: "level,subject_name" });
+    if (error) throw error;
+  }
+  if (legacyTeacherName && !hasTeacherProfile) {
+    const { error } = await client.from("teacher_profiles").upsert(
+      {
+        profile_id: "default",
+        teacher_name: legacyTeacherName,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "profile_id" },
+    );
+    if (error) throw error;
+  }
+  if (studentsToMigrate.length) {
+    const { error } = await client.from("students").upsert(studentsToMigrate, { onConflict: "student_id" });
+    if (error) throw error;
+  }
+  if (attendanceToMigrate.length) {
+    const { error } = await client.from("attendance").upsert(attendanceToMigrate, { onConflict: "student_id,term" });
+    if (error) throw error;
+  }
+
+  if (recordsToMigrate.length || Array.isArray(legacyRecords))
+    localStorage.removeItem(STORAGE_KEYS.records);
+  if (legacyDepartments !== null)
+    localStorage.removeItem(STORAGE_KEYS.departments);
+  if (localStorage.getItem(STORAGE_KEYS.teacherName) !== null)
+    localStorage.removeItem(STORAGE_KEYS.teacherName);
+  if (Array.isArray(legacyStudents)) localStorage.removeItem(STORAGE_KEYS.students);
+  if (Array.isArray(legacyAttendance)) localStorage.removeItem(STORAGE_KEYS.attendance);
+
+  if (recordsToMigrate.length || subjectsToMigrate.length || (legacyTeacherName && !hasTeacherProfile) || studentsToMigrate.length || attendanceToMigrate.length) {
+    [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
+      client.from("scores").select("*"),
+      client.from("subjects").select("level, subject_name"),
+      client
+        .from("teacher_profiles")
+        .select("teacher_name")
+        .eq("profile_id", "default")
+        .limit(1),
+      client.from("students").select("student_id, student_name, level, class_name, gender"),
+      client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+    ]);
+    for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
+      if (result.error) throw result.error;
+    }
+  }
+
+  supabaseRecordsCache = (scoreResult.data || []).map(scoreFromSupabase);
+  supabaseSubjectRows = subjectResult.data || [];
+  supabaseSubjectsLoaded = true;
+  supabaseTeacherName = profileResult.data?.[0]?.teacher_name || "";
+  supabaseStudentsCache = (studentResult.data || []).map((row) => ({
+    id: String(row.student_id), name: String(row.student_name), level: String(row.level || ""),
+    className: String(row.class_name || ""), gender: row.gender || "",
+  }));
+  supabaseAttendanceCache = (attendanceResult.data || []).map((row) => ({
+    studentId: row.student_id, studentName: row.student_name, className: row.class_name,
+    level: row.level, term: row.term, daysPresent: row.days_present, updatedAt: row.updated_at,
+  }));
+}
 
 function readStorage(key, fallback) {
   try {
@@ -108,29 +303,21 @@ function writeStorage(key, value) {
 }
 
 function getSubjects() {
-  const saved = readStorage(STORAGE_KEYS.departments, null);
-  if (
-    saved &&
-    !Array.isArray(saved) &&
-    SCHOOL_LEVELS.every((level) => Array.isArray(saved[level]))
-  )
-    return saved;
-  const legacySubjects = Array.isArray(saved)
-    ? saved.filter(
-        (subject) =>
-          !["Mathematics", "English", "Science", "Social Studies"].includes(
-            subject,
-          ),
-      )
-    : [];
-  const migrated = {
-    Basic: [...CURRICULUM.Basic, ...legacySubjects].filter(
-      (subject, index, list) => list.indexOf(subject) === index,
-    ),
-    JHS: [...CURRICULUM.JHS],
-  };
-  writeStorage(STORAGE_KEYS.departments, migrated);
-  return migrated;
+  if (supabaseSubjectsLoaded) {
+    return Object.fromEntries(
+      SCHOOL_LEVELS.map((level) => [
+        level,
+        supabaseSubjectRows
+          .filter((row) => row.level === level)
+          .map((row) => row.subject_name),
+      ]),
+    );
+  }
+  return Object.fromEntries(
+    SCHOOL_LEVELS.map((level) => [
+      level, [...(CURRICULUM[level] || [])],
+    ]),
+  );
 }
 
 function studentLevel(value, className = "") {
@@ -157,9 +344,7 @@ function normalizeClassName(className, level) {
 }
 
 function getRecords() {
-  const records = readStorage(STORAGE_KEYS.records, []);
-  return Array.isArray(records)
-    ? records.map((record) => {
+  return supabaseRecordsCache.map((record) => {
         const level =
           record.level ||
           (record.department === "Social Studies"
@@ -173,43 +358,15 @@ function getRecords() {
               ? "English Language"
               : record.department,
         };
-      })
-    : [];
+      });
 }
 
 function getStudents() {
-  const saved = readStorage(STORAGE_KEYS.students, null);
-  if (Array.isArray(saved))
-    return saved
-      .filter((student) => student && typeof student === "object")
-      .map((student) => ({
-        ...student,
-        id: String(student.id ?? student.studentId ?? ""),
-        name: String(student.name ?? student.studentName ?? ""),
-        className: String(student.className ?? ""),
-        level: String(student.level ?? ""),
-      }))
-      .filter((student) => student.id && student.name);
-  const students = [
-    ...new Map(
-      getRecords().map((record) => [
-        record.studentId,
-        {
-          id: record.studentId,
-          name: record.studentName,
-          className: record.className,
-          level: record.level,
-        },
-      ]),
-    ).values(),
-  ];
-  writeStorage(STORAGE_KEYS.students, students);
-  return students;
+  return supabaseStudentsCache.map((student) => ({ ...student }));
 }
 
 function getAttendance() {
-  const attendance = readStorage(STORAGE_KEYS.attendance, []);
-  return Array.isArray(attendance) ? attendance : [];
+  return supabaseAttendanceCache.map((item) => ({ ...item }));
 }
 
 function escapeHTML(value) {
@@ -400,7 +557,7 @@ function setupTeacherProfile() {
     <dialog class="profile-dialog" id="profile-dialog">
       <form id="profile-form">
         <h2>Teacher profile</h2>
-        <p class="panel-subtitle">Your name is saved in this browser.</p>
+        <p class="panel-subtitle">Your name is saved to the school database.</p>
         <label class="field">Teacher name<input id="teacher-name-input" maxlength="80" autocomplete="name" required></label>
         <p class="form-message error" id="profile-message" role="status"></p>
         <div class="form-actions">
@@ -414,13 +571,12 @@ function setupTeacherProfile() {
   const dialog = document.getElementById("profile-dialog");
   const input = document.getElementById("teacher-name-input");
   const updateName = () => {
-    const name = readStorage(STORAGE_KEYS.teacherName, "");
     document.getElementById("profile-name").textContent =
-      name || "Set your name";
+      supabaseTeacherName || "Set your name";
   };
   updateName();
   document.getElementById("profile-button").addEventListener("click", () => {
-    input.value = readStorage(STORAGE_KEYS.teacherName, "");
+    input.value = supabaseTeacherName;
     document.getElementById("profile-message").textContent = "";
     dialog.showModal();
     input.focus();
@@ -430,7 +586,7 @@ function setupTeacherProfile() {
     .addEventListener("click", () => dialog.close());
   document
     .getElementById("profile-form")
-    .addEventListener("submit", (event) => {
+    .addEventListener("submit", async (event) => {
       event.preventDefault();
       const name = input.value.trim();
       if (!name) {
@@ -438,13 +594,26 @@ function setupTeacherProfile() {
           "Enter your name before saving.";
         return;
       }
-      if (!writeStorage(STORAGE_KEYS.teacherName, name)) {
-        document.getElementById("profile-message").textContent =
-          "Could not save your name. Check browser storage and try again.";
-        return;
+      const profileMessage = document.getElementById("profile-message");
+      try {
+        const client = supabase || (await supabaseInitialization);
+        if (!client) throw new Error("Supabase is not initialized.");
+        const { error } = await client.from("teacher_profiles").upsert(
+          {
+            profile_id: "default",
+            teacher_name: name,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "profile_id" },
+        );
+        if (error) throw error;
+        supabaseTeacherName = name;
+        updateName();
+        dialog.close();
+      } catch (error) {
+        console.error("Could not save the teacher profile to Supabase.", error);
+        profileMessage.textContent = `Could not save your name to Supabase: ${error.message || "check the teacher_profiles table and permissions."}`;
       }
-      updateName();
-      dialog.close();
     });
 }
 
@@ -726,7 +895,7 @@ function setupDepartmentForm() {
     updateDepartmentSelects();
     renderDepartments();
   });
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(form);
     const input = data.get("departmentName").toString().trim();
@@ -752,17 +921,27 @@ function setupDepartmentForm() {
       message.className = "form-message error";
       return;
     }
-    if (
-      !writeStorage(STORAGE_KEYS.departments, {
-        ...departments,
-        [level]: [...departments[level], input],
-      })
-    ) {
+    try {
+      const client = supabase || (await supabaseInitialization);
+      if (!client) throw new Error("Supabase is not initialized.");
+      const { error } = await client.from("subjects").upsert(
+        { level, subject_name: input },
+        { onConflict: "level,subject_name" },
+      );
+      if (error) throw error;
+    } catch (error) {
+      console.error("Could not save this subject to Supabase.", error);
       message.textContent =
-        "Could not save this subject. Check browser storage and try again.";
+        `Could not save this subject to Supabase: ${error.message || "check the subjects table and permissions."}`;
       message.className = "form-message error";
       return;
     }
+    supabaseSubjectRows = [
+      ...supabaseSubjectRows.filter(
+        (row) => row.level !== level || row.subject_name !== input,
+      ),
+      { level, subject_name: input },
+    ];
     form.reset();
     message.textContent = `${input} added to ${level}.`;
     message.className = "form-message success";
@@ -771,23 +950,30 @@ function setupDepartmentForm() {
   });
   document
     .getElementById("department-list")
-    .addEventListener("click", (event) => {
+    .addEventListener("click", async (event) => {
       const button = event.target.closest(".delete-department");
       if (!button || button.disabled) return;
       const { level, subject } = button.dataset;
-      const departments = getSubjects();
-      if (
-        !writeStorage(STORAGE_KEYS.departments, {
-          ...departments,
-          [level]: departments[level].filter((item) => item !== subject),
-        })
-      ) {
+      try {
+        const client = supabase || (await supabaseInitialization);
+        if (!client) throw new Error("Supabase is not initialized.");
+        const { error } = await client
+          .from("subjects")
+          .delete()
+          .eq("level", level)
+          .eq("subject_name", subject);
+        if (error) throw error;
+      } catch (error) {
+        console.error("Could not remove this subject from Supabase.", error);
         const message = document.getElementById("department-message");
         message.textContent =
-          "Could not remove this subject. Check browser storage and try again.";
+          `Could not remove this subject from Supabase: ${error.message || "check the subjects table and permissions."}`;
         message.className = "form-message error";
         return;
       }
+      supabaseSubjectRows = supabaseSubjectRows.filter(
+        (row) => row.level !== level || row.subject_name !== subject,
+      );
       updateDepartmentSelects();
       renderDepartments();
     });
@@ -864,7 +1050,7 @@ function setupRecords() {
     .addEventListener("change", renderRecords);
   document
     .getElementById("records-table")
-    .addEventListener("click", (event) => {
+    .addEventListener("click", async (event) => {
       const button = event.target.closest(".delete-record");
       if (!button) return;
       if (!window.confirm("Delete this score record? This cannot be undone."))
@@ -872,13 +1058,22 @@ function setupRecords() {
       const nextRecords = getRecords().filter(
         (record) => record.id !== button.dataset.id,
       );
-      if (!writeStorage(STORAGE_KEYS.records, nextRecords)) {
-        window.alert(
-          "Could not delete the record. Check browser storage and try again.",
-        );
+      try {
+        const client = supabase || (await supabaseInitialization);
+        if (!client) throw new Error("Supabase is not initialized.");
+        const { error } = await client
+          .from("scores")
+          .delete()
+          .eq("record_id", button.dataset.id);
+        if (error) throw error;
+      } catch (error) {
+        console.error("Could not delete the score from Supabase.", error);
+        window.alert(`Could not delete the score from Supabase: ${error.message}`);
         return;
       }
+      supabaseRecordsCache = nextRecords;
       renderRecords();
+      refreshDataViews(STORAGE_KEYS.records);
     });
 }
 
@@ -1361,7 +1556,7 @@ function setupStudents() {
     message.textContent = "Student gender updated.";
     message.className = "form-message success";
   });
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = new FormData(form);
     const name = data.get("name").toString().trim();
@@ -1397,8 +1592,35 @@ function setupStudents() {
     updateClassOptions();
     document.getElementById("generated-id").textContent =
       `Student added. ID: ${student.id}`;
-    message.textContent = "";
+    message.textContent = "Student saved in this browser. Sending to Supabase…";
+    message.className = "form-message";
     render();
+    const submitButton = form.querySelector('[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+    try {
+      const client = supabase || (await supabaseInitialization);
+      if (!client) {
+        throw new Error(
+          "Supabase is not initialized. Check the project URL and key.",
+        );
+      }
+      const { error } = await client.from("students").insert({
+        student_id: student.id,
+        student_name: student.name,
+        level: student.level,
+        class_name: student.className,
+        gender: student.gender,
+      });
+      if (error) throw error;
+      message.textContent = `Student ${student.name} saved in this browser and Supabase.`;
+      message.className = "form-message success";
+    } catch (error) {
+      console.error("Could not send student entry to Supabase.", error);
+      message.textContent = `Student saved in this browser, but Supabase did not save it: ${error.message || "check the students table and insert permissions."}`;
+      message.className = "form-message error";
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
   });
   levelSelect.addEventListener("change", updateClassOptions);
   classSelect.addEventListener("change", () => {
@@ -1564,7 +1786,7 @@ function setupTeacherSheets() {
     classSelect.value = requested.get("className");
   if (requested.get("subject")) subjectSelect.value = requested.get("subject");
   render();
-  form.addEventListener("submit", (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const inputs = [...table.querySelectorAll("input[data-student]")];
     const attendanceInputs = [
@@ -1577,6 +1799,8 @@ function setupTeacherSheets() {
     const term = termInput.value.trim();
     let nextRecords = getRecords();
     let nextAttendance = getAttendance();
+    const scoreRowsToInsert = [];
+    const attendanceRowsToInsert = [];
     const hasScores = inputs.some((input) => input.value !== "");
     const hasAttendance = attendanceInputs.some((input) => input.value !== "");
     const message = document.getElementById("sheet-message");
@@ -1658,7 +1882,7 @@ function setupTeacherSheets() {
             record.department !== subjectSelect.value ||
             record.term !== term,
         );
-        nextRecords.push({
+        const savedRecord = {
           ...existing,
           id: existing?.id || `${id}-${level}-${subjectSelect.value}-${term}`,
           studentId: id,
@@ -1669,6 +1893,22 @@ function setupTeacherSheets() {
           term,
           ...savedScores,
           createdAt: new Date().toISOString(),
+        };
+        nextRecords.push(savedRecord);
+        scoreRowsToInsert.push({
+          record_id: savedRecord.id,
+          student_id: savedRecord.studentId,
+          student_name: savedRecord.studentName,
+          class_name: savedRecord.className,
+          level: savedRecord.level,
+          subject: savedRecord.department,
+          term: savedRecord.term,
+          test1: savedRecord.test1 ?? null,
+          test2: savedRecord.test2 ?? null,
+          group_work: savedRecord.groupWork ?? null,
+          project_work: savedRecord.projectWork ?? null,
+          exam: savedRecord.exam ?? null,
+          created_at: savedRecord.createdAt,
         });
       }
     }
@@ -1686,7 +1926,7 @@ function setupTeacherSheets() {
       nextAttendance = nextAttendance.filter(
         (item) => item.studentId !== student.id || item.term !== term,
       );
-      nextAttendance.push({
+      const attendanceRecord = {
         studentId: student.id,
         studentName: student.name,
         className: student.className,
@@ -1694,8 +1934,19 @@ function setupTeacherSheets() {
         term,
         daysPresent: Number(input.value),
         updatedAt: new Date().toISOString(),
+      };
+      nextAttendance.push(attendanceRecord);
+      attendanceRowsToInsert.push({
+        student_id: attendanceRecord.studentId,
+        student_name: attendanceRecord.studentName,
+        class_name: attendanceRecord.className,
+        level: attendanceRecord.level,
+        term: attendanceRecord.term,
+        days_present: attendanceRecord.daysPresent,
+        updated_at: attendanceRecord.updatedAt,
       });
     }
+    let supabaseSaveError = null;
     if (
       hasAttendance &&
       !writeStorage(STORAGE_KEYS.attendance, nextAttendance)
@@ -1705,36 +1956,70 @@ function setupTeacherSheets() {
       message.className = "form-message error";
       return;
     }
-    if (
-      subjectSelect.value &&
-      hasScores &&
-      !writeStorage(STORAGE_KEYS.records, nextRecords)
-    ) {
-      message.textContent =
-        "Could not save scores. Check browser storage and try again.";
-      message.className = "form-message error";
-      return;
+    try {
+      const client = supabase || (await supabaseInitialization);
+      if (!client) {
+        throw new Error(
+          "Supabase is not initialized. Check the project URL and key.",
+        );
+      }
+      if (scoreRowsToInsert.length) {
+        const { error } = await client
+          .from("scores")
+          .upsert(scoreRowsToInsert, { onConflict: "record_id" });
+        if (error) throw error;
+      }
+      if (attendanceRowsToInsert.length) {
+        const { error } = await client
+          .from("attendance")
+          .upsert(attendanceRowsToInsert, {
+            onConflict: "student_id,term",
+          });
+        if (error) throw error;
+      }
+      if (scoreRowsToInsert.length) {
+        supabaseRecordsCache = nextRecords;
+        refreshDataViews(STORAGE_KEYS.records);
+      }
+    } catch (error) {
+      console.error("Could not send score-sheet entries to Supabase.", error);
+      supabaseSaveError = error;
     }
     const savedSubject = subjectSelect.value;
-    message.textContent =
+    const localSaveMessage =
       hasAttendance && hasScores
-        ? `Attendance and ${savedSubject} scores saved. Choose another subject to enter its scores.`
+        ? `Attendance and ${savedSubject} scores saved.`
         : hasScores
-          ? `${savedSubject} scores saved. Choose another subject to enter its scores.`
+          ? `${savedSubject} scores saved.`
           : "Attendance saved.";
-    message.className = "form-message success";
-    if (hasScores) subjectSelect.value = "";
+    if (supabaseSaveError) {
+      message.textContent = `Supabase could not save the score or attendance entries: ${supabaseSaveError.message || "check the tables, unique constraints, and permissions."}`;
+      message.className = "form-message error";
+    } else {
+      message.textContent = hasScores
+        ? `${localSaveMessage} Supabase saved the entries. Choose another subject to enter its scores.`
+        : `${localSaveMessage} Supabase saved the entries.`;
+      message.className = "form-message success";
+      if (hasScores) subjectSelect.value = "";
+    }
     hasUnsavedChanges = false;
     render();
   });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   if (document.getElementById("sidebar")) renderSidebar();
   window.addEventListener("storage", (event) => refreshDataViews(event.key));
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) refreshDataViews();
   });
+  try {
+    await supabaseInitialization;
+    await loadSupabaseSchoolData();
+  } catch (error) {
+    supabaseDataLoadError = error;
+    console.error("Could not load school data from Supabase.", error);
+  }
   setupTeacherProfile();
   getSubjects();
   updateDepartmentSelects();
