@@ -11,7 +11,7 @@ async function initializeSupabaseClient() {
     !SUPABASE_URL ||
     SUPABASE_URL === "YOUR_URL" ||
     !SUPABASE_PUBLISHABLE_KEY ||
-    SUPABASE_PUBLISHABLE_KEY === "YOUR_ANON_KEY"
+    SUPABASE_PUBLISHABLE_KEY === "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or"
   ) {
     return;
   }
@@ -45,6 +45,7 @@ function registerDataRefresher(refresh) {
 function refreshDataViews(key) {
   if (key && !DATA_STORAGE_KEYS.includes(key)) return;
   DATA_REFRESHERS.forEach((refresh) => refresh());
+  window.dispatchEvent(new CustomEvent("classmark:data-updated"));
 }
 
 const CURRICULUM = {
@@ -289,16 +290,6 @@ function readStorage(key, fallback) {
   } catch (error) {
     console.error(`Unable to read ${key} from browser storage.`, error);
     return fallback;
-  }
-}
-
-function writeStorage(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch (error) {
-    console.error(`Unable to save ${key} to browser storage.`, error);
-    return false;
   }
 }
 
@@ -1536,25 +1527,31 @@ function setupStudents() {
   window.addEventListener("storage", (event) => {
     if (!event.key || event.key === STORAGE_KEYS.students) render();
   });
-  list.addEventListener("change", (event) => {
+  list.addEventListener("change", async (event) => {
     const genderSelect = event.target.closest("[data-student-gender]");
     if (!genderSelect) return;
     const students = getStudents();
-    const updatedStudents = students.map((student) =>
-      student.id === genderSelect.dataset.studentGender
-        ? { ...student, gender: genderSelect.value }
-        : student,
-    );
     const message = document.getElementById("student-message");
-    if (!writeStorage(STORAGE_KEYS.students, updatedStudents)) {
-      message.textContent =
-        "Could not update this student's gender. Check browser storage and try again.";
+    try {
+      const client = supabase || (await supabaseInitialization);
+      if (!client) throw new Error("Supabase is not initialized.");
+      const { error } = await client.from("students")
+        .update({ gender: genderSelect.value || null })
+        .eq("student_id", genderSelect.dataset.studentGender);
+      if (error) throw error;
+      supabaseStudentsCache = students.map((student) =>
+        student.id === genderSelect.dataset.studentGender
+          ? { ...student, gender: genderSelect.value }
+          : student,
+      );
+      message.textContent = "Student gender updated in Supabase.";
+      message.className = "form-message success";
+      refreshDataViews(STORAGE_KEYS.students);
+    } catch (error) {
+      message.textContent = `Could not update this student's gender in Supabase: ${error.message}`;
       message.className = "form-message error";
       render();
-      return;
     }
-    message.textContent = "Student gender updated.";
-    message.className = "form-message success";
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -1582,19 +1579,8 @@ function setupStudents() {
       level,
       gender,
     };
-    if (!writeStorage(STORAGE_KEYS.students, [...students, student])) {
-      message.textContent =
-        "Could not save this student. Check browser storage and try again.";
-      message.className = "form-message error";
-      return;
-    }
-    form.reset();
-    updateClassOptions();
-    document.getElementById("generated-id").textContent =
-      `Student added. ID: ${student.id}`;
-    message.textContent = "Student saved in this browser. Sending to Supabase…";
+    message.textContent = "Saving student to Supabase…";
     message.className = "form-message";
-    render();
     const submitButton = form.querySelector('[type="submit"]');
     if (submitButton) submitButton.disabled = true;
     try {
@@ -1612,11 +1598,18 @@ function setupStudents() {
         gender: student.gender,
       });
       if (error) throw error;
-      message.textContent = `Student ${student.name} saved in this browser and Supabase.`;
+      supabaseStudentsCache = [...supabaseStudentsCache, student];
+      form.reset();
+      updateClassOptions();
+      document.getElementById("generated-id").textContent =
+        `Student added. ID: ${student.id}`;
+      render();
+      message.textContent = `Student ${student.name} saved in Supabase.`;
       message.className = "form-message success";
+      refreshDataViews(STORAGE_KEYS.students);
     } catch (error) {
       console.error("Could not send student entry to Supabase.", error);
-      message.textContent = `Student saved in this browser, but Supabase did not save it: ${error.message || "check the students table and insert permissions."}`;
+      message.textContent = `Student was not saved: ${error.message || "check the Supabase students table and permissions."}`;
       message.className = "form-message error";
     } finally {
       if (submitButton) submitButton.disabled = false;
@@ -1947,15 +1940,6 @@ function setupTeacherSheets() {
       });
     }
     let supabaseSaveError = null;
-    if (
-      hasAttendance &&
-      !writeStorage(STORAGE_KEYS.attendance, nextAttendance)
-    ) {
-      message.textContent =
-        "Could not save attendance. Check browser storage and try again.";
-      message.className = "form-message error";
-      return;
-    }
     try {
       const client = supabase || (await supabaseInitialization);
       if (!client) {
@@ -1976,7 +1960,9 @@ function setupTeacherSheets() {
             onConflict: "student_id,term",
           });
         if (error) throw error;
+        supabaseAttendanceCache = nextAttendance;
       }
+      if (attendanceRowsToInsert.length) refreshDataViews(STORAGE_KEYS.attendance);
       if (scoreRowsToInsert.length) {
         supabaseRecordsCache = nextRecords;
         refreshDataViews(STORAGE_KEYS.records);
@@ -2016,6 +2002,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     await supabaseInitialization;
     await loadSupabaseSchoolData();
+    window.dispatchEvent(new CustomEvent("classmark:data-updated"));
   } catch (error) {
     supabaseDataLoadError = error;
     console.error("Could not load school data from Supabase.", error);

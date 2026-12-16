@@ -1,30 +1,12 @@
-const DASHBOARD_STORAGE_KEYS = {
-  students: "classmark.students",
-  records: "classmark.records",
-  attendance: "classmark.attendance",
-};
+const DASHBOARD_SUPABASE_URL = "https://gwjibeptggbyeganpfsg.supabase.co";
+const DASHBOARD_SUPABASE_KEY = "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or";
+let dashboardData = { students: [], records: [], attendance: [], terms: [], years: [] };
 const GRADE_COLORS = ["#7058d8", "#4692ed", "#25b8c5", "#42b88a", "#f0b547"];
 const PERFORMANCE_COLORS = ["#42b88a", "#f0b547", "#ee7182"];
 const DASHBOARD_CLASSES = {
   Basic: ["Basic 1", "Basic 2", "Basic 3", "Basic 4", "Basic 5", "Basic 6"],
   JHS: ["JHS 1", "JHS 2", "JHS 3"],
 };
-
-function dashboardStorageArray(key) {
-  try {
-    const stored = localStorage.getItem(key);
-    if (stored === null) return null;
-    const value = JSON.parse(stored);
-    if (!Array.isArray(value)) {
-      console.error(`Expected ${key} in browser storage to contain a list.`);
-      return [];
-    }
-    return value;
-  } catch (error) {
-    console.error(`Unable to read ${key} from browser storage.`, error);
-    return [];
-  }
-}
 
 function dashboardEscape(value) {
   return String(value ?? "").replace(
@@ -100,10 +82,36 @@ function canonicalGender(value) {
 }
 
 function loadDashboardData() {
-  const savedStudents = dashboardStorageArray(DASHBOARD_STORAGE_KEYS.students);
-  const records = dashboardStorageArray(DASHBOARD_STORAGE_KEYS.records) || [];
-  const attendance =
-    dashboardStorageArray(DASHBOARD_STORAGE_KEYS.attendance) || [];
+  return dashboardData;
+}
+
+async function refreshDashboardData() {
+  try {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    const client = window.supabase || createClient(DASHBOARD_SUPABASE_URL, DASHBOARD_SUPABASE_KEY);
+    const [studentResult, scoreResult, attendanceResult] = await Promise.all([
+      client.from("students").select("student_id, student_name, level, class_name, gender"),
+      client.from("scores").select("*"),
+      client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+    ]);
+    for (const result of [studentResult, scoreResult, attendanceResult]) {
+      if (result.error) throw result.error;
+    }
+    const savedStudents = (studentResult.data || []).map((student) => ({
+      id: student.student_id, name: student.student_name, level: student.level,
+      className: student.class_name, gender: student.gender,
+    }));
+    const records = (scoreResult.data || []).map((record) => ({
+      studentId: record.student_id, studentName: record.student_name,
+      className: record.class_name, level: record.level, term: record.term,
+      exam: record.exam, test1: record.test1, test2: record.test2,
+      groupWork: record.group_work, projectWork: record.project_work,
+    }));
+    const attendance = (attendanceResult.data || []).map((item) => ({
+      studentId: item.student_id, studentName: item.student_name,
+      className: item.class_name, level: item.level, term: item.term,
+      daysPresent: item.days_present,
+    }));
   const rosterById = new Map();
 
   if (savedStudents) {
@@ -153,7 +161,13 @@ function loadDashboardData() {
     ),
   ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const years = [...new Set(terms.map(termYear).filter(Boolean))].sort();
-  return { students, records, attendance, terms, years };
+    dashboardData = { students, records, attendance, terms, years };
+    renderAnalyticsDashboard();
+  } catch (error) {
+    console.error("Could not load dashboard data from Supabase.", error);
+    const updated = document.getElementById("dashboard-updated");
+    if (updated) updated.textContent = "Could not load data from Supabase";
+  }
 }
 
 function studentInitials(name) {
@@ -696,7 +710,7 @@ function renderAnalyticsDashboard() {
     minute: "2-digit",
   }).format(new Date());
   document.getElementById("dashboard-updated").textContent =
-    `Saved in this browser · Refreshed ${lastUpdated}`;
+    `Loaded from Supabase · Refreshed ${lastUpdated}`;
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -706,11 +720,7 @@ document.addEventListener("DOMContentLoaded", () => {
   )
     return;
   setupDashboardActions();
-  window.addEventListener("storage", (event) => {
-    if (event.key && !Object.values(DASHBOARD_STORAGE_KEYS).includes(event.key))
-      return;
-    renderAnalyticsDashboard();
-  });
+  window.addEventListener("classmark:data-updated", refreshDashboardData);
   [
     "filter-year",
     "filter-level",
@@ -730,12 +740,8 @@ document.addEventListener("DOMContentLoaded", () => {
       renderAnalyticsDashboard();
     });
   });
-  window.addEventListener("storage", (event) => {
-    if (!event.key || Object.values(DASHBOARD_STORAGE_KEYS).includes(event.key))
-      renderAnalyticsDashboard();
-  });
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) renderAnalyticsDashboard();
+    if (event.persisted) refreshDashboardData();
   });
-  renderAnalyticsDashboard();
+  refreshDashboardData();
 });
