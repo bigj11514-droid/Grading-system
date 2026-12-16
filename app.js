@@ -54,6 +54,10 @@ const COMPONENTS = [
   { key: "groupWork", label: "Group work" },
   { key: "projectWork", label: "Project work" },
 ];
+const CLASS_ACTIVITY_COMPONENTS = COMPONENTS.filter(
+  (component) => component.key !== "exam",
+);
+const GES_ASSESSMENT_WEIGHTS = { classActivities: 30, exam: 70 };
 
 function readStorage(key, fallback) {
   try {
@@ -228,6 +232,44 @@ function hasScore(record, key) {
     Number(value) >= 0 &&
     Number(value) <= 100
   );
+}
+
+function terminalGrade(score) {
+  if (score >= 80) return "A";
+  if (score >= 70) return "B";
+  if (score >= 60) return "C";
+  if (score >= 50) return "D";
+  return "E";
+}
+
+function terminalReportScores(record) {
+  const activityAverage = CLASS_ACTIVITY_COMPONENTS.every((component) =>
+    hasScore(record, component.key),
+  )
+    ? average(
+        CLASS_ACTIVITY_COMPONENTS.map((component) => record[component.key]),
+      )
+    : null;
+  const classActivities =
+    activityAverage === null
+      ? null
+      : (activityAverage * GES_ASSESSMENT_WEIGHTS.classActivities) / 100;
+  const exam = hasScore(record, "exam")
+    ? (Number(record.exam) * GES_ASSESSMENT_WEIGHTS.exam) / 100
+    : null;
+  const total = classActivities === null || exam === null
+    ? null
+    : classActivities + exam;
+  return {
+    classActivities,
+    exam,
+    total,
+    grade: total === null ? "Incomplete" : terminalGrade(total),
+  };
+}
+
+function formatWeightedScore(score, maximum) {
+  return score === null ? "—" : `${score.toFixed(1)} / ${maximum}`;
 }
 
 function formatAverage(value) {
@@ -872,17 +914,29 @@ function renderReports() {
   const studentAttendance = attendance.find(
     (item) => item.studentId === studentSelect.value,
   );
+  const overallScore = average(
+    report
+      .map((record) => terminalReportScores(record).total)
+      .filter((score) => score !== null),
+  );
   document.getElementById("report-card").innerHTML =
     selectedStudent && term
       ? `
     <div class="report-heading"><div><h3>${escapeHTML(selectedStudent.studentName)}</h3><p>${escapeHTML(selectedStudent.studentId)} · ${escapeHTML(selectedStudent.className)} · ${escapeHTML(term)}</p></div>
-    <span class="score-badge">Overall ${formatAverage(average(report.map((record) => recordAverage(record))))}</span></div>
+    <span class="score-badge">Overall ${formatAverage(overallScore)}${overallScore === null ? "" : ` · Grade ${terminalGrade(overallScore)}`}</span></div>
     <p class="attendance-summary"><strong>Total attendance:</strong> ${studentAttendance ? `${studentAttendance.daysPresent} days present` : "Not recorded"}</p>
     ${
       report.length
-        ? `<div class="table-wrap"><table><thead><tr><th>Subject</th>${COMPONENTS.map((component) => `<th>${escapeHTML(component.label)}</th>`).join("")}<th>Average</th></tr></thead><tbody>
-      ${report.map((record) => `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>${COMPONENTS.map((component) => `<td>${scoreValue(record, component.key)}</td>`).join("")}<td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td></tr>`).join("")}
-    </tbody></table></div>`
+        ? `<div class="table-wrap"><table class="terminal-report-table"><thead><tr><th>Subject</th><th>Class activity marks</th><th>Class activities /30</th><th>Exam /70</th><th>Total /100</th><th>Grade</th></tr></thead><tbody>
+      ${report.map((record) => {
+        const scores = terminalReportScores(record);
+        return `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>
+        <td><div class="terminal-activities">${CLASS_ACTIVITY_COMPONENTS.map((component) => `<span><strong>${escapeHTML(component.label)}</strong> ${scoreValue(record, component.key)}</span>`).join("")}</div></td>
+        <td>${formatWeightedScore(scores.classActivities, GES_ASSESSMENT_WEIGHTS.classActivities)}</td>
+        <td>${formatWeightedScore(scores.exam, GES_ASSESSMENT_WEIGHTS.exam)}</td>
+        <td><strong>${formatWeightedScore(scores.total, 100)}</strong></td><td><strong>${scores.grade}</strong></td></tr>`;
+      }).join("")}
+    </tbody></table></div><p class="table-footnote">Final score = class activities (30%) + examination (70%). The four class activities share the 30% equally. Grades: A 80-100, B 70-79, C 60-69, D 50-59, E below 50.</p>`
         : emptyState(
             "No subject scores recorded",
             "Attendance is available for this student, but no subject scores have been recorded for this term.",
