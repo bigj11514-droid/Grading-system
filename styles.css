@@ -179,6 +179,8 @@ tbody tr:last-child td { border-bottom: 0; }
 
 .student-form, .sheet-filters, .report-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 14px; }
 .sheet-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sheet-workflow { display: grid; grid-template-columns: minmax(230px, 340px) minmax(0, 1fr); align-items: end; gap: 16px; margin-bottom: 16px; }
+.sheet-workflow-help { margin: 0 0 3px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .subject-level-heading { margin: 18px 0 7px; color: var(--purple); }
 .subject-level-heading:first-child { margin-top: 0; }
 .student-form .button { min-height: 40px; }
@@ -248,6 +250,7 @@ tbody tr:last-child td { border-bottom: 0; }
 }
 @media (max-width: 760px) {
   .student-form, .sheet-filters, .report-filters, .rankings-grid { grid-template-columns: 1fr; }
+  .sheet-workflow { grid-template-columns: 1fr; gap: 8px; }
   .quick-start-grid { grid-template-columns: 1fr; }
   .benefits-grid { grid-template-columns: 1fr; }
   .benefits-cta { align-items: flex-start; flex-direction: column; }

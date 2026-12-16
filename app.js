@@ -1396,9 +1396,30 @@ function setupTeacherSheets() {
   const classSelect = document.getElementById("sheet-class");
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
+  const teachingModeSelect = document.getElementById("sheet-teaching-mode");
+  const workflowHelp = document.getElementById("sheet-workflow-help");
   let hasUnsavedChanges = false;
   const saveButton = document.getElementById("save-sheet");
   const message = document.getElementById("sheet-message");
+  const requested = new URLSearchParams(location.search);
+  const savedTeachingMode = readStorage(
+    "classmark.teacherWorkflow",
+    "class",
+  );
+  teachingModeSelect.value = ["class", "subject"].includes(
+    requested.get("mode"),
+  )
+    ? requested.get("mode")
+    : ["class", "subject"].includes(savedTeachingMode)
+      ? savedTeachingMode
+      : "class";
+  function updateWorkflowHelp() {
+    workflowHelp.textContent =
+      teachingModeSelect.value === "subject"
+        ? "Choose your subject and class. After saving, the subject stays selected so you can move to the next class."
+        : "Choose your class and enter its subjects one at a time. After saving, the class stays selected so you can choose the next subject.";
+  }
+  updateWorkflowHelp();
   function updateScoreValidity() {
     const scoreInputs = [...table.querySelectorAll("input[data-student]")];
     let firstInvalid = null;
@@ -1448,7 +1469,6 @@ function setupTeacherSheets() {
       delete message.dataset.scoreLimitError;
     }
   }
-  const requested = new URLSearchParams(location.search);
   const students = getStudents();
   const availableLevels = new Set(
     students.map((student) => studentLevel(student.level, student.className)),
@@ -1523,6 +1543,10 @@ function setupTeacherSheets() {
   table.addEventListener("input", () => {
     hasUnsavedChanges = true;
     updateScoreValidity();
+  });
+  teachingModeSelect.addEventListener("change", () => {
+    writeStorage("classmark.teacherWorkflow", teachingModeSelect.value);
+    updateWorkflowHelp();
   });
   levelSelect.addEventListener("change", () => {
     updateChoices();
@@ -1689,14 +1713,22 @@ function setupTeacherSheets() {
       return;
     }
     const savedSubject = subjectSelect.value;
+    const continueBy =
+      teachingModeSelect.value === "subject" ? "class" : "subject";
     message.textContent =
       hasAttendance && hasScores
-        ? `Attendance and ${savedSubject} scores saved. Choose another subject to enter its scores.`
+        ? `Attendance and ${savedSubject} scores saved. Choose another ${continueBy} to continue.`
         : hasScores
-          ? `${savedSubject} scores saved. Choose another subject to enter its scores.`
+          ? `${savedSubject} scores saved. Choose another ${continueBy} to continue.`
           : "Attendance saved.";
     message.className = "form-message success";
-    if (hasScores) subjectSelect.value = "";
+    if (hasScores) {
+      if (teachingModeSelect.value === "subject") {
+        classSelect.value = "";
+      } else {
+        subjectSelect.value = "";
+      }
+    }
     hasUnsavedChanges = false;
     render();
   });
