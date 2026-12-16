@@ -257,9 +257,8 @@ function terminalReportScores(record) {
   const exam = hasScore(record, "exam")
     ? (Number(record.exam) * GES_ASSESSMENT_WEIGHTS.exam) / 100
     : null;
-  const total = classActivities === null || exam === null
-    ? null
-    : classActivities + exam;
+  const total =
+    classActivities === null || exam === null ? null : classActivities + exam;
   return {
     classActivities,
     exam,
@@ -928,20 +927,52 @@ function renderReports() {
     ${
       report.length
         ? `<div class="table-wrap"><table class="terminal-report-table"><thead><tr><th>Subject</th><th>Class activity marks</th><th>Class activities /30</th><th>Exam /70</th><th>Total /100</th><th>Grade</th></tr></thead><tbody>
-      ${report.map((record) => {
-        const scores = terminalReportScores(record);
-        return `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>
+      ${report
+        .map((record) => {
+          const scores = terminalReportScores(record);
+          return `<tr><td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong></td>
         <td><div class="terminal-activities">${CLASS_ACTIVITY_COMPONENTS.map((component) => `<span><strong>${escapeHTML(component.label)}</strong> ${scoreValue(record, component.key)}</span>`).join("")}</div></td>
         <td>${formatWeightedScore(scores.classActivities, GES_ASSESSMENT_WEIGHTS.classActivities)}</td>
         <td>${formatWeightedScore(scores.exam, GES_ASSESSMENT_WEIGHTS.exam)}</td>
         <td><strong>${formatWeightedScore(scores.total, 100)}</strong></td><td><strong>${scores.grade}</strong></td></tr>`;
-      }).join("")}
+        })
+        .join("")}
     </tbody></table></div><p class="table-footnote">Final score = class activities (30%) + examination (70%). The four class activities share the 30% equally. Grades: A 80-100, B 70-79, C 60-69, D 50-59, E below 50.</p>`
         : emptyState(
             "No subject scores recorded",
             "Attendance is available for this student, but no subject scores have been recorded for this term.",
           )
-    }`
+    }
+    <div class="terminal-report-sections">
+      <section class="terminal-report-section">
+        <h3>5. Conduct, Interests &amp; Attitude</h3>
+        <ul class="terminal-report-fields">
+          <li>- Conduct: <span>_______________________________________________</span></li>
+          <li>- Interests/Talents: <span>________________________________________</span></li>
+          <li>- Attitude Towards Learning: <span>______________________________</span></li>
+        </ul>
+      </section>
+      <section class="terminal-report-section">
+        <h3>6. Teacher's Remarks</h3>
+        <p>Teacher's Remarks:</p>
+        <div class="remarks-writing-line" aria-hidden="true"></div>
+        <div class="remarks-writing-line" aria-hidden="true"></div>
+      </section>
+      <section class="terminal-report-section">
+        <h3>7. Headteacher/Proprietor's Remarks</h3>
+        <p>Headteacher/Proprietor's Remarks:</p>
+        <div class="remarks-writing-line" aria-hidden="true"></div>
+        <div class="remarks-writing-line" aria-hidden="true"></div>
+      </section>
+      <section class="terminal-report-section">
+        <h3>8. Signatures</h3>
+        <ul class="terminal-report-fields">
+          <li>- Class Teacher's Signature: <span>______________________________</span></li>
+          <li>- Headteacher/Proprietor's Signature: <span>______________________</span></li>
+          <li>- Parent/Guardian's Signature: <span>___________________________</span></li>
+        </ul>
+      </section>
+    </div>`
       : emptyState(
           "Choose a term and student",
           "Select one academic term, then choose a student to view their terminal report.",
