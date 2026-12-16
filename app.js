@@ -7,15 +7,6 @@ let supabase = null;
 let supabaseInitialization;
 
 async function initializeSupabaseClient() {
-  if (
-    !SUPABASE_URL ||
-    SUPABASE_URL === "YOUR_URL" ||
-    !SUPABASE_PUBLISHABLE_KEY ||
-    SUPABASE_PUBLISHABLE_KEY === "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or"
-  ) {
-    return;
-  }
-
   const { createClient } = await import(
     "https://esm.sh/@supabase/supabase-js@2"
   );
