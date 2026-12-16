@@ -808,6 +808,7 @@ body:not([data-page="overview"]) .field select:focus,
 body:not([data-page="overview"]) .filter-field select:focus,
 body:not([data-page="overview"]) .search-field input:focus,
 body:not([data-page="overview"]) .teacher-table input:focus { border-color: #9985df; box-shadow: 0 0 0 3px #8d7cff20; }
+body:not([data-page="overview"]) .teacher-table input[aria-invalid="true"] { border-color: #bd4053; background: #fff0f2; box-shadow: 0 0 0 2px #bd40531f; }
 body:not([data-page="overview"]) .field small { color: #89879b; }
 body:not([data-page="overview"]) .count-pill { color: #6250ad; background: #f0ecff; }
 body:not([data-page="overview"]) .department-list li,

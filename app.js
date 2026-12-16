@@ -1397,6 +1397,57 @@ function setupTeacherSheets() {
   const subjectSelect = document.getElementById("sheet-subject");
   const termInput = document.getElementById("sheet-term");
   let hasUnsavedChanges = false;
+  const saveButton = document.getElementById("save-sheet");
+  const message = document.getElementById("sheet-message");
+  function updateScoreValidity() {
+    const scoreInputs = [...table.querySelectorAll("input[data-student]")];
+    let firstInvalid = null;
+    scoreInputs.forEach((input) => {
+      const component = COMPONENTS.find(
+        (item) => item.key === input.dataset.component,
+      );
+      const value = input.value.trim();
+      const score = Number(value);
+      const isInvalid =
+        value !== "" &&
+        (!component ||
+          !Number.isFinite(score) ||
+          score < 0 ||
+          score > component.max);
+      input.setCustomValidity(
+        isInvalid && component
+          ? `${component.label} cannot exceed ${component.max} marks.`
+          : "",
+      );
+      if (isInvalid) {
+        input.setAttribute("aria-invalid", "true");
+        if (!firstInvalid) firstInvalid = { input, component };
+      } else {
+        input.removeAttribute("aria-invalid");
+      }
+    });
+
+    const hasBaseRequirements =
+      Boolean(classSelect.value) &&
+      Boolean(termInput.value.trim()) &&
+      table.querySelectorAll("input[data-attendance]").length > 0;
+    saveButton.disabled = !hasBaseRequirements || Boolean(firstInvalid);
+    if (firstInvalid) {
+      const { input, component } = firstInvalid;
+      const studentName =
+        input.closest("tr")?.querySelector("td:nth-child(3)")?.textContent.trim() ||
+        "this student";
+      message.textContent = component
+        ? `${component.label} for ${studentName} must be from 0 to ${component.max} marks. Correct this score before saving.`
+        : "Correct the invalid score before saving.";
+      message.className = "form-message error";
+      message.dataset.scoreLimitError = "true";
+    } else if (message.dataset.scoreLimitError === "true") {
+      message.textContent = "";
+      message.className = "form-message";
+      delete message.dataset.scoreLimitError;
+    }
+  }
   const requested = new URLSearchParams(location.search);
   const students = getStudents();
   const availableLevels = new Set(
@@ -1461,8 +1512,7 @@ function setupTeacherSheets() {
           "Choose a class",
           "Select a class to load its printable student list.",
         );
-    document.getElementById("save-sheet").disabled =
-      !selectedClass || !term || !roster.length;
+    updateScoreValidity();
   }
   registerDataRefresher(() => {
     if (!hasUnsavedChanges) {
@@ -1472,20 +1522,7 @@ function setupTeacherSheets() {
   });
   table.addEventListener("input", () => {
     hasUnsavedChanges = true;
-  });
-  table.addEventListener("input", (event) => {
-    const input = event.target.closest("input[data-student]");
-    if (!input || input.value === "") return;
-    const score = Number(input.value);
-    const component = COMPONENTS.find(
-      (item) => item.key === input.dataset.component,
-    );
-    if (component && Number.isFinite(score) && score > component.max) {
-      input.value = String(component.max);
-      const message = document.getElementById("sheet-message");
-      message.textContent = `${component.label} is limited to ${component.max} marks.`;
-      message.className = "form-message error";
-    }
+    updateScoreValidity();
   });
   levelSelect.addEventListener("change", () => {
     updateChoices();
