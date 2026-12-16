@@ -369,6 +369,21 @@ function getAttendance() {
   return supabaseAttendanceCache.map((item) => ({ ...item }));
 }
 
+function generateStudentId() {
+  const year = new Date().getFullYear();
+  const existingIds = new Set(supabaseStudentsCache.map((student) => student.id));
+  let id;
+  do {
+    const randomId = window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+          byte.toString(16).padStart(2, "0"),
+        ).join("");
+    id = `STU-${year}-${randomId}`;
+  } while (existingIds.has(id));
+  return id;
+}
+
 function escapeHTML(value) {
   return String(value ?? "").replace(
     /[&<>"']/g,
@@ -1570,19 +1585,8 @@ function setupStudents() {
     const className = data.get("className").toString();
     const gender = data.get("gender").toString();
     const message = document.getElementById("student-message");
-    const students = getStudents();
-    const year = new Date().getFullYear();
-    const sequence =
-      students.reduce(
-        (max, student) =>
-          Math.max(
-            max,
-            Number(student.id.match(/^STU-\d{4}-(\d+)$/)?.[1]) || 0,
-          ),
-        0,
-      ) + 1;
     const student = {
-      id: `STU-${year}-${String(sequence).padStart(4, "0")}`,
+      id: generateStudentId(),
       name,
       className,
       level,
