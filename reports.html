@@ -140,19 +140,14 @@
               <h1>Student Terminal Report</h1>
               <p>Ghana Education Service · Basic School (KG-JHS)</p>
             </div>
-            <div class="terminal-logo-placeholder">
-              School Logo<br />(placeholder)
-            </div>
           </header>
 
           <section class="terminal-template-section">
             <h2>1. School Information Section</h2>
             <div class="terminal-template-fields">
-              <p>- School Name: <span class="terminal-blank-space"></span></p>
-              <p>- School Logo: <span class="terminal-blank-space"></span></p>
-              <p>- Address: <span class="terminal-blank-space"></span></p>
-              <p>- Academic Year: <span class="terminal-blank-space"></span></p>
-              <p>- Term: <span class="terminal-blank-space"></span></p>
+              <p>- School Name: <span id="terminal-school-name"></span></p>
+              <p>- Academic Year: <span id="terminal-academic-year"></span></p>
+              <p>- Term: <span id="terminal-term"></span></p>
               <p>
                 - Headteacher/Proprietor:
                 <span class="terminal-blank-space"></span>
@@ -163,12 +158,12 @@
           <section class="terminal-template-section">
             <h2>2. Learner Information Section</h2>
             <div class="terminal-template-fields">
-              <p>- Student Name: <span class="terminal-blank-space"></span></p>
-              <p>- Class: <span class="terminal-blank-space"></span></p>
+              <p>- Student Name: <span id="terminal-student-name"></span></p>
+              <p>- Class: <span id="terminal-student-class"></span></p>
               <p>
-                - Admission Number: <span class="terminal-blank-space"></span>
+                - Admission Number: <span id="terminal-admission-number"></span>
               </p>
-              <p>- Gender: <span class="terminal-blank-space"></span></p>
+              <p>- Gender: <span id="terminal-student-gender"></span></p>
             </div>
           </section>
 
@@ -178,111 +173,34 @@
               <thead>
                 <tr>
                   <th>Subject</th>
-                  <th>SBA Score</th>
-                  <th>Exam Score</th>
-                  <th>Total Score</th>
+                  <th>Class Core /30</th>
+                  <th>Exam /70</th>
+                  <th>Total /100</th>
                   <th>Grade</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-                <tr>
-                  <td>&nbsp;</td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                  <td></td>
-                </tr>
-              </tbody>
+              <tbody id="terminal-subject-rows"></tbody>
             </table>
           </section>
 
           <section class="terminal-template-section">
             <h2>4. Overall Performance Summary</h2>
             <div class="terminal-template-fields">
-              <p>- Total Score: <span class="terminal-blank-space"></span></p>
-              <p>- Average Score: <span class="terminal-blank-space"></span></p>
+              <p>- Total Score: <span id="terminal-total-score"></span></p>
+              <p>- Average Score: <span id="terminal-average-score"></span></p>
               <p>
                 - Class Position (if applicable):
-                <span class="terminal-blank-space"></span>
+                <span id="terminal-class-position"></span>
               </p>
               <p>
                 - Best Six (JHS only):
-                <span class="terminal-blank-space"></span>
+                <span id="terminal-best-six"></span>
               </p>
               <p>
                 - Aggregate (JHS only):
-                <span class="terminal-blank-space"></span>
+                <span id="terminal-aggregate"></span>
               </p>
+              <p>- Total Attendance: <span id="terminal-total-attendance"></span></p>
             </div>
           </section>
 
@@ -317,18 +235,7 @@
           </section>
 
           <section class="terminal-template-section">
-            <h2>8. Attendance Record</h2>
-            <div
-              class="terminal-template-fields terminal-template-fields-single"
-            >
-              <p>- Days Present: <span class="terminal-blank-space"></span></p>
-              <p>- Days Absent: <span class="terminal-blank-space"></span></p>
-              <p>- Days Late: <span class="terminal-blank-space"></span></p>
-            </div>
-          </section>
-
-          <section class="terminal-template-section">
-            <h2>9. Signatures</h2>
+            <h2>8. Signatures</h2>
             <div
               class="terminal-template-fields terminal-template-fields-single"
             >
@@ -338,10 +245,6 @@
               </p>
               <p>
                 - Headteacher/Proprietor's Signature:
-                <span class="terminal-blank-space"></span>
-              </p>
-              <p>
-                - Parent/Guardian's Signature (optional):
                 <span class="terminal-blank-space"></span>
               </p>
             </div>

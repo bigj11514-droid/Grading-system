@@ -863,6 +863,105 @@ function updateReportTermOptions() {
   termSelect.value = terms.includes(selectedTerm) ? selectedTerm : "";
 }
 
+function updateTerminalPrintTemplate(student, term, report, attendanceRecord) {
+  const rosterStudent = student
+    ? getStudents().find((item) => String(item.id) === String(student.studentId))
+    : null;
+  const className = rosterStudent?.className || student?.className || "";
+  const level = studentLevel(rosterStudent?.level || report[0]?.level || "", className);
+  const academicYear = String(term || "").match(
+    /\b20\d{2}(?:\s*[-/]\s*(?:20)?\d{2})?\b/,
+  )?.[0] || "Not specified";
+  const setText = (id, value) => {
+    document.getElementById(id).textContent = value || "";
+  };
+
+  setText("terminal-school-name", "Jasper Elite School");
+  setText("terminal-academic-year", academicYear);
+  setText("terminal-term", term);
+  setText("terminal-student-name", student?.studentName);
+  setText("terminal-student-class", className);
+  setText("terminal-admission-number", rosterStudent?.id || student?.studentId);
+  setText("terminal-student-gender", rosterStudent?.gender || "Not recorded");
+  setText(
+    "terminal-total-attendance",
+    attendanceRecord ? `${attendanceRecord.daysPresent} days` : "Not recorded",
+  );
+
+  const subjectNames = student
+    ? [...new Set([...(getSubjects()[level] || []), ...report.map((record) => record.department)])]
+    : [];
+  const results = subjectNames.map((subject) => {
+    const record = report.find(
+      (item) => item.department === subject && item.level === level,
+    );
+    return { subject, record, scores: record ? terminalReportScores(record) : null };
+  });
+  const rows = results.map(({ subject, scores }) => `
+    <tr>
+      <td>${escapeHTML(subject)}</td>
+      <td>${scores?.classActivities === null || !scores ? "" : scores.classActivities.toFixed(1)}</td>
+      <td>${scores?.exam === null || !scores ? "" : scores.exam.toFixed(1)}</td>
+      <td>${scores?.total === null || !scores ? "" : scores.total.toFixed(1)}</td>
+      <td>${scores?.total === null || !scores ? "" : scores.grade}</td>
+    </tr>`);
+  while (rows.length < 11) rows.push("<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr>");
+  document.getElementById("terminal-subject-rows").innerHTML = rows.join("");
+
+  const completed = results.filter(({ scores }) => scores?.total !== null && scores);
+  const totalScore = completed.reduce((sum, item) => sum + item.scores.total, 0);
+  const averageScore = completed.length ? totalScore / completed.length : null;
+  setText(
+    "terminal-total-score",
+    completed.length ? `${totalScore.toFixed(1)} / ${(completed.length * 100).toFixed(0)}` : "",
+  );
+  setText(
+    "terminal-average-score",
+    averageScore === null ? "" : `${averageScore.toFixed(1)}%`,
+  );
+
+  const classAverages = new Map();
+  getRecords()
+    .filter((record) => record.term === term && record.className === className)
+    .forEach((record) => {
+      const score = terminalReportScores(record).total;
+      if (score === null) return;
+      const studentScores = classAverages.get(record.studentId) || [];
+      studentScores.push(score);
+      classAverages.set(record.studentId, studentScores);
+    });
+  const rankedStudents = [...classAverages].map(([studentId, scores]) => ({
+    studentId,
+    average: average(scores),
+  }));
+  const studentRank = rankedStudents.find(
+    (item) => String(item.studentId) === String(student?.studentId),
+  );
+  const classPosition = studentRank
+    ? `${1 + rankedStudents.filter((item) => item.average > studentRank.average).length} of ${rankedStudents.length}`
+    : "";
+  setText("terminal-class-position", classPosition);
+
+  const bestSix = completed
+    .slice()
+    .sort((a, b) => b.scores.total - a.scores.total)
+    .slice(0, 6);
+  const gradePoints = { A: 1, B: 2, C: 3, D: 4, E: 5 };
+  const isJhs = level === "JHS";
+  setText(
+    "terminal-best-six",
+    isJhs && bestSix.length === 6
+      ? bestSix.map((item) => `${item.subject} (${item.scores.total.toFixed(1)})`).join(", ")
+      : isJhs ? "Incomplete" : "Not applicable",
+  );
+  setText(
+    "terminal-aggregate",
+    isJhs && bestSix.length === 6
+      ? String(bestSix.reduce((sum, item) => sum + gradePoints[item.scores.grade], 0))
+      : isJhs ? "Incomplete" : "Not applicable",
+  );
+}
+
 function renderReports() {
   const term = document.getElementById("report-term").value;
   const records = getRecords().filter(
@@ -918,6 +1017,7 @@ function renderReports() {
       .map((record) => terminalReportScores(record).total)
       .filter((score) => score !== null),
   );
+  updateTerminalPrintTemplate(selectedStudent, term, report, studentAttendance);
   document.getElementById("report-card").innerHTML =
     selectedStudent && term
       ? `
