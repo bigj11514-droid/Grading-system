@@ -2180,9 +2180,7 @@ function setupTeacherSheets() {
         );
       }
       if (scoreRowsToInsert.length) {
-        const { error } = await client
-          .from("scores")
-          .upsert(scoreRowsToInsert, { onConflict: "record_id" });
+        const { error } = await client.from("scores").upsert(scoreRowsToInsert);
         if (error) throw error;
       }
       if (attendanceRowsToInsert.length) {
