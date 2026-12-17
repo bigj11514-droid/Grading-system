@@ -389,17 +389,12 @@ function getAttendance() {
 
 function generateStudentId() {
   const year = new Date().getFullYear();
-  const existingIds = new Set(supabaseStudentsCache.map((student) => student.id));
-  let id;
-  do {
-    const randomId = window.crypto?.randomUUID
-      ? window.crypto.randomUUID()
-      : Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-          byte.toString(16).padStart(2, "0"),
-        ).join("");
-    id = `STU-${year}-${randomId}`;
-  } while (existingIds.has(id));
-  return id;
+  const prefix = `STU-ID-${year}-`;
+  const nextNumber = supabaseStudentsCache.reduce((highest, student) => {
+    const match = String(student.id).match(/^STU-ID-\d{4}-(\d+)$/);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0) + 1;
+  return `${prefix}${String(nextNumber).padStart(4, "0")}`;
 }
 
 function escapeHTML(value) {
@@ -1604,7 +1599,7 @@ function setupStudents() {
     const gender = data.get("gender").toString();
     const message = document.getElementById("student-message");
     const student = {
-      id: generateStudentId(),
+      id: "",
       name,
       className,
       level,
@@ -1621,14 +1616,28 @@ function setupStudents() {
           "Supabase is not initialized. Check the project URL and key.",
         );
       }
-      const { error } = await client.from("students").upsert({
-        student_id: student.id,
-        student_name: student.name,
-        level: student.level,
-        class_name: student.className,
-        gender: student.gender,
-      });
-      if (error) throw error;
+      // Refresh the roster before choosing the next number so IDs created in
+      // another tab are included. insert() prevents a race from overwriting a
+      // student if two forms happen to choose the same number.
+      let insertError;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await loadSupabaseStudents();
+        student.id = generateStudentId();
+        const { error } = await client.from("students").insert({
+          student_id: student.id,
+          student_name: student.name,
+          level: student.level,
+          class_name: student.className,
+          gender: student.gender,
+        });
+        if (!error) {
+          insertError = null;
+          break;
+        }
+        insertError = error;
+        if (error.code !== "23505") throw error;
+      }
+      if (insertError) throw insertError;
       supabaseStudentsCache = [...supabaseStudentsCache, student];
       form.reset();
       updateClassOptions();
