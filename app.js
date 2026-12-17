@@ -105,6 +105,8 @@ let supabaseTeacherName = "";
 let supabaseDataLoadError = null;
 let supabaseStudentsCache = [];
 let supabaseAttendanceCache = [];
+let recordClassStudentIds = null;
+let reportClassStudents = null;
 
 function scoreFromSupabase(row) {
   return {
@@ -363,6 +365,31 @@ function getRecords() {
 
 function getStudents() {
   return supabaseStudentsCache.map((student) => ({ ...student }));
+}
+
+async function fetchStudentsByClass(className) {
+  const client = supabase || (await supabaseInitialization);
+  if (!client) throw new Error("Supabase is not initialized.");
+  let query = client
+    .from("students")
+    .select("student_id, student_name, level, class_name, gender");
+  if (className) query = query.eq("class_name", className);
+  const { data, error } = await query.order("student_name", { ascending: true });
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    id: String(row.student_id), name: String(row.student_name || ""),
+    level: String(row.level || ""), className: String(row.class_name || ""),
+    gender: row.gender || "",
+  }));
+}
+
+function populateClassFilter(select, label = "All classes") {
+  if (!select) return;
+  const selected = select.value;
+  const classes = [...new Set(getStudents().map((student) => student.className).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  select.innerHTML = `<option value="">${label}</option>${classes.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
+  select.value = classes.includes(selected) ? selected : "";
 }
 
 async function loadSupabaseStudents() {
@@ -756,8 +783,10 @@ function getReviewTerm(records = getRecords()) {
   return terms[terms.length - 1] || `Term 1, ${new Date().getFullYear()}`;
 }
 
-function getReviewItems(term) {
-  const students = getStudents();
+function getReviewItems(term, rosterStudents = getStudents(), selectedClass = "") {
+  const students = selectedClass
+    ? rosterStudents.filter((student) => student.className === selectedClass)
+    : rosterStudents;
   const departments = getSubjects();
   const records = getRecords();
   const classes = [
@@ -835,11 +864,15 @@ function teacherSheetHref(item, term) {
 function setupReview() {
   const termInput = document.getElementById("review-term");
   if (!termInput) return;
+  const classFilter = document.getElementById("review-class");
+  let reviewStudents = getStudents();
+  let rosterRequest = 0;
+  populateClassFilter(classFilter);
   termInput.value =
     new URLSearchParams(location.search).get("term") || getReviewTerm();
   const render = () => {
     const term = termInput.value.trim();
-    const items = term ? getReviewItems(term) : [];
+    const items = term ? getReviewItems(term, reviewStudents, classFilter.value) : [];
     const outstanding = items.filter((item) => item.incompleteStudents > 0);
     const completeCount = items.length - outstanding.length;
     document.getElementById("review-class-count").textContent =
@@ -889,6 +922,25 @@ function setupReview() {
       `;
   };
   registerDataRefresher(render);
+  registerDataRefresher(() => populateClassFilter(classFilter));
+  classFilter.addEventListener("change", async () => {
+    const selectedClass = classFilter.value;
+    const requestId = ++rosterRequest;
+    if (!selectedClass) {
+      reviewStudents = getStudents();
+      render();
+      return;
+    }
+    document.getElementById("review-table").innerHTML = '<p class="chart-empty">Loading students for this class…</p>';
+    try {
+      reviewStudents = await fetchStudentsByClass(selectedClass);
+      if (requestId !== rosterRequest || classFilter.value !== selectedClass) return;
+    } catch (error) {
+      console.error("Could not load class students for review.", error);
+      reviewStudents = [];
+    }
+    render();
+  });
   termInput.addEventListener("input", render);
   termInput.addEventListener("change", render);
   render();
@@ -1015,6 +1067,8 @@ function renderRecords() {
     .value.trim()
     .toLocaleLowerCase();
   const department = document.getElementById("record-department").value;
+  const selectedClass = document.getElementById("record-class")?.value || "";
+  const classStudentIds = recordClassStudentIds;
   const [selectedLevel, selectedSubject] = department
     ? JSON.parse(department)
     : [];
@@ -1028,6 +1082,7 @@ function renderRecords() {
       ].some((value) => value.toLocaleLowerCase().includes(search));
       return (
         matchesSearch &&
+        (!selectedClass || (classStudentIds && classStudentIds.has(String(record.studentId)))) &&
         (!department ||
           (record.level === selectedLevel &&
             record.department === selectedSubject))
@@ -1070,6 +1125,29 @@ function setupRecords() {
   if (!search) return;
   registerDataRefresher(() => {
     updateDepartmentSelects();
+    populateClassFilter(document.getElementById("record-class"));
+    renderRecords();
+  });
+  const classFilter = document.getElementById("record-class");
+  populateClassFilter(classFilter);
+  classFilter.addEventListener("change", async () => {
+    const selectedClass = classFilter.value;
+    recordClassStudentIds = null;
+    renderRecords();
+    if (!selectedClass) {
+      recordClassStudentIds = null;
+      renderRecords();
+      return;
+    }
+    const requestedClass = selectedClass;
+    try {
+      const roster = await fetchStudentsByClass(selectedClass);
+      if (classFilter.value !== requestedClass) return;
+      recordClassStudentIds = new Set(roster.map((student) => student.id));
+    } catch (error) {
+      console.error("Could not load class students for records.", error);
+      recordClassStudentIds = new Set();
+    }
     renderRecords();
   });
   search.addEventListener("input", renderRecords);
@@ -1234,7 +1312,12 @@ function renderReports() {
     (item) => !term || item.term === term,
   );
   const studentSelect = document.getElementById("report-student");
-  const students = [
+  const selectedClass = document.getElementById("report-class")?.value || "";
+  const students = selectedClass && reportClassStudents
+    ? reportClassStudents.map((student) => ({
+        studentId: student.id, studentName: student.name, className: student.className,
+      }))
+    : [
     ...new Map([
       ...records.map((record) => [
         record.studentId,
@@ -1253,7 +1336,8 @@ function renderReports() {
         },
       ]),
     ]).values(),
-  ].sort((a, b) => a.studentName.localeCompare(b.studentName));
+  ].filter((student) => !selectedClass || student.className === selectedClass)
+    .sort((a, b) => a.studentName.localeCompare(b.studentName));
   const selected = studentSelect.value;
   studentSelect.innerHTML = `<option value="">Choose a student</option>${students
     .map(
@@ -2127,6 +2211,25 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (document.body.dataset.page === "records") renderRecords();
   if (document.body.dataset.page === "reports") {
     updateReportTermOptions();
+    const classFilter = document.getElementById("report-class");
+    let rosterRequest = 0;
+    populateClassFilter(classFilter);
+    classFilter.addEventListener("change", async () => {
+      const selectedClass = classFilter.value;
+      const requestId = ++rosterRequest;
+      reportClassStudents = null;
+      renderReports();
+      if (!selectedClass) return;
+      document.getElementById("report-card").innerHTML = '<p class="chart-empty">Loading students for this class…</p>';
+      try {
+        reportClassStudents = await fetchStudentsByClass(selectedClass);
+        if (requestId !== rosterRequest || classFilter.value !== selectedClass) return;
+      } catch (error) {
+        console.error("Could not load class students for reports.", error);
+        reportClassStudents = [];
+      }
+      renderReports();
+    });
     document
       .getElementById("report-term")
       .addEventListener("change", renderReports);
@@ -2135,6 +2238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       .addEventListener("change", renderReports);
     registerDataRefresher(() => {
       updateReportTermOptions();
+      populateClassFilter(classFilter);
       renderReports();
     });
     renderReports();
