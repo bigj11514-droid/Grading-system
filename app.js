@@ -164,13 +164,8 @@ async function loadSupabaseSchoolData() {
   }
 
   const legacyRecords = readStorage(STORAGE_KEYS.records, []);
-  const existingRecordIds = new Set(
-    (scoreResult.data || []).map((row) => row.record_id),
-  );
   const recordsToMigrate = Array.isArray(legacyRecords)
-    ? legacyRecords
-        .filter((record) => !existingRecordIds.has(record.id))
-        .map(scoreToSupabase)
+    ? legacyRecords.map(scoreToSupabase)
     : [];
   const legacyDepartments = readStorage(STORAGE_KEYS.departments, null);
   const legacyDepartmentRows = Array.isArray(legacyDepartments)
@@ -198,9 +193,7 @@ async function loadSupabaseSchoolData() {
   const legacyStudents = readStorage(STORAGE_KEYS.students, []);
   const legacyAttendance = readStorage(STORAGE_KEYS.attendance, []);
   const hasTeacherProfile = (profileResult.data || []).length > 0;
-  const existingStudentIds = new Set((studentResult.data || []).map((row) => row.student_id));
   const studentsToMigrate = (Array.isArray(legacyStudents) ? legacyStudents : [])
-    .filter((student) => !existingStudentIds.has(String(student.id ?? student.studentId ?? "")))
     .map((student) => ({
       student_id: String(student.id ?? student.studentId ?? ""),
       student_name: String(student.name ?? student.studentName ?? ""),
@@ -223,10 +216,20 @@ async function loadSupabaseSchoolData() {
     }));
 
   if (recordsToMigrate.length) {
-    const { error } = await client
-      .from("scores")
-      .upsert(recordsToMigrate, { onConflict: "record_id" });
-    if (error) throw error;
+    for (const record of recordsToMigrate) {
+      const { data: existingRecord, error: selectError } = await client
+        .from("scores")
+        .select("record_id")
+        .eq("record_id", record.record_id)
+        .maybeSingle();
+      if (selectError) throw selectError;
+
+      const { record_id, ...recordValues } = record;
+      const result = existingRecord
+        ? await client.from("scores").update(recordValues).eq("record_id", record_id)
+        : await client.from("scores").insert(record);
+      if (result.error) throw result.error;
+    }
   }
   if (subjectsToMigrate.length) {
     const { error } = await client
@@ -246,8 +249,17 @@ async function loadSupabaseSchoolData() {
     if (error) throw error;
   }
   if (studentsToMigrate.length) {
-    const { error } = await client.from("students").upsert(studentsToMigrate, { onConflict: "student_id" });
-    if (error) throw error;
+    for (const student of studentsToMigrate) {
+      const { data: existingStudent, error: selectError } = await client
+        .from("students")
+        .select("student_id")
+        .eq("student_id", student.student_id)
+        .maybeSingle();
+      if (selectError) throw selectError;
+      if (existingStudent) continue;
+      const { error } = await client.from("students").insert(student);
+      if (error) throw error;
+    }
   }
   if (attendanceToMigrate.length) {
     const { error } = await client.from("attendance").upsert(attendanceToMigrate, { onConflict: "student_id,term" });
