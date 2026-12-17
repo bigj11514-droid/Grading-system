@@ -1681,6 +1681,8 @@ function setupTeacherSheets() {
   const termInput = document.getElementById("sheet-term");
   const requested = new URLSearchParams(window.location.search);
   let hasUnsavedChanges = false;
+  let sheetStudents = [];
+  let rosterRequest = 0;
   const saveButton = document.getElementById("save-sheet");
   const message = document.getElementById("sheet-message");
   function updateScoreValidity() {
@@ -1756,12 +1758,50 @@ function setupTeacherSheets() {
       ? selectedSubject
       : "";
   };
+  async function loadClassStudents() {
+    const selectedClass = classSelect.value;
+    const requestId = ++rosterRequest;
+    sheetStudents = [];
+    if (!selectedClass) {
+      render();
+      return;
+    }
+    table.innerHTML = '<p class="chart-empty">Loading students for this class…</p>';
+    updateScoreValidity();
+    try {
+      const client = supabase || (await supabaseInitialization);
+      if (!client) throw new Error("Supabase is not initialized.");
+      const { data, error } = await client
+        .from("students")
+        .select("student_id, student_name, level, class_name, gender")
+        .eq("class_name", selectedClass)
+        .order("student_name", { ascending: true });
+      if (error) throw error;
+      if (requestId !== rosterRequest || selectedClass !== classSelect.value) return;
+      sheetStudents = (data || []).map((row) => ({
+        id: String(row.student_id),
+        name: String(row.student_name || ""),
+        level: String(row.level || ""),
+        className: String(row.class_name || ""),
+        gender: row.gender || "",
+      }));
+      render();
+    } catch (error) {
+      if (requestId !== rosterRequest) return;
+      console.error("Could not load class students from Supabase.", error);
+      table.innerHTML = emptyState(
+        "Could not load this class roster",
+        error.message || "Check the Supabase students table and read policies.",
+      );
+      updateScoreValidity();
+    }
+  }
   function render() {
     const level = levelSelect.value;
     const selectedClass = classSelect.value;
     const subject = subjectSelect.value;
     const term = termInput.value.trim();
-    const roster = getStudents()
+    const roster = sheetStudents
       .filter(
         (student) =>
           studentLevel(student.level, student.className) === level &&
@@ -1800,7 +1840,7 @@ function setupTeacherSheets() {
   registerDataRefresher(() => {
     if (!hasUnsavedChanges) {
       updateChoices();
-      render();
+      loadClassStudents();
     }
   });
   table.addEventListener("input", () => {
@@ -1809,9 +1849,10 @@ function setupTeacherSheets() {
   });
   levelSelect.addEventListener("change", () => {
     updateChoices();
-    render();
+    loadClassStudents();
   });
-  [classSelect, subjectSelect, termInput].forEach((input) => {
+  classSelect.addEventListener("change", loadClassStudents);
+  [subjectSelect, termInput].forEach((input) => {
     input.addEventListener("input", render);
     input.addEventListener("change", render);
   });
@@ -1819,7 +1860,7 @@ function setupTeacherSheets() {
   if (requested.get("className"))
     classSelect.value = requested.get("className");
   if (requested.get("subject")) subjectSelect.value = requested.get("subject");
-  render();
+  loadClassStudents();
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const inputs = [...table.querySelectorAll("input[data-student]")];
@@ -1896,7 +1937,7 @@ function setupTeacherSheets() {
       for (const [id, fields] of byStudent) {
         const values = fields.map((field) => field.value);
         if (values.every((value) => value === "")) continue;
-        const student = getStudents().find((item) => item.id === id);
+        const student = sheetStudents.find((item) => item.id === id);
         const existing = nextRecords.find(
           (record) =>
             record.studentId === id &&
@@ -1951,9 +1992,7 @@ function setupTeacherSheets() {
       message.className = "form-message error";
       return;
     }
-    const studentsById = new Map(
-      getStudents().map((student) => [student.id, student]),
-    );
+    const studentsById = new Map(sheetStudents.map((student) => [student.id, student]));
     for (const input of attendanceInputs) {
       if (input.value === "") continue;
       const student = studentsById.get(input.dataset.attendance);
