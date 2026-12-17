@@ -144,6 +144,29 @@ function scoreToSupabase(record) {
   };
 }
 
+async function saveAttendanceRow(client, row, updateExisting = true) {
+  const { data: existing, error: selectError } = await client
+    .from("attendance")
+    .select("student_id")
+    .eq("student_id", row.student_id)
+    .eq("term", row.term)
+    .maybeSingle();
+  if (selectError) throw selectError;
+  if (!existing) {
+    const { error } = await client.from("attendance").insert(row);
+    if (error) throw error;
+    return;
+  }
+  if (!updateExisting) return;
+  const { student_id, term, ...values } = row;
+  const { error } = await client
+    .from("attendance")
+    .update(values)
+    .eq("student_id", student_id)
+    .eq("term", term);
+  if (error) throw error;
+}
+
 async function loadSupabaseSchoolData() {
   const client = supabase || (await supabaseInitialization);
   if (!client) throw new Error("Supabase is not initialized.");
@@ -262,8 +285,9 @@ async function loadSupabaseSchoolData() {
     }
   }
   if (attendanceToMigrate.length) {
-    const { error } = await client.from("attendance").upsert(attendanceToMigrate, { onConflict: "student_id,term" });
-    if (error) throw error;
+    for (const row of attendanceToMigrate) {
+      await saveAttendanceRow(client, row, false);
+    }
   }
 
   if (recordsToMigrate.length || Array.isArray(legacyRecords))
@@ -2162,12 +2186,9 @@ function setupTeacherSheets() {
         if (error) throw error;
       }
       if (attendanceRowsToInsert.length) {
-        const { error } = await client
-          .from("attendance")
-          .upsert(attendanceRowsToInsert, {
-            onConflict: "student_id,term",
-          });
-        if (error) throw error;
+        for (const row of attendanceRowsToInsert) {
+          await saveAttendanceRow(client, row);
+        }
         supabaseAttendanceCache = nextAttendance;
       }
       if (attendanceRowsToInsert.length) refreshDataViews(STORAGE_KEYS.attendance);
