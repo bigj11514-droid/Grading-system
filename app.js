@@ -294,6 +294,38 @@ async function loadSupabaseSchoolData() {
   }));
 }
 
+// The marking sheet is read-only during startup: loading a class roster must
+// never migrate localStorage students back into Supabase. The selected class
+// roster is fetched separately with an equality filter in setupTeacherSheets.
+async function loadSupabaseTeacherSheetData() {
+  const client = supabase || (await supabaseInitialization);
+  if (!client) throw new Error("Supabase is not initialized.");
+  const [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
+    client.from("scores").select("*"),
+    client.from("subjects").select("level, subject_name"),
+    client.from("teacher_profiles").select("teacher_name").eq("profile_id", "default").limit(1),
+    client.from("students").select("student_id, student_name, level, class_name, gender"),
+    client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+  ]);
+  for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
+    if (result.error) throw result.error;
+  }
+  supabaseRecordsCache = (scoreResult.data || []).map(scoreFromSupabase);
+  supabaseSubjectRows = subjectResult.data || [];
+  supabaseSubjectsLoaded = supabaseSubjectRows.length > 0;
+  supabaseTeacherName = profileResult.data?.[0]?.teacher_name || "";
+  supabaseStudentsCache = (studentResult.data || []).map((row) => ({
+    id: String(row.student_id), name: String(row.student_name || ""),
+    level: String(row.level || ""), className: String(row.class_name || ""),
+    gender: row.gender || "",
+  }));
+  supabaseAttendanceCache = (attendanceResult.data || []).map((row) => ({
+    studentId: row.student_id, studentName: row.student_name,
+    className: row.class_name, level: row.level, term: row.term,
+    daysPresent: row.days_present, updatedAt: row.updated_at,
+  }));
+}
+
 function readStorage(key, fallback) {
   try {
     const stored = localStorage.getItem(key);
@@ -2165,12 +2197,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!event.persisted) return;
     const refresh = document.body.dataset.page === "students"
       ? loadSupabaseStudents()
-      : loadSupabaseSchoolData();
+      : document.body.dataset.page === "teacher-sheets"
+        ? loadSupabaseTeacherSheetData()
+        : loadSupabaseSchoolData();
     refresh
       .then(() => {
         supabaseDataLoadError = null;
         showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
-        refreshDataViews(document.body.dataset.page === "students" ? STORAGE_KEYS.students : undefined);
+        refreshDataViews(
+          document.body.dataset.page === "students"
+            ? STORAGE_KEYS.students
+            : undefined,
+        );
       })
       .catch((error) => {
         supabaseDataLoadError = error;
@@ -2183,6 +2221,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (document.body.dataset.page === "students") {
       await loadSupabaseStudents();
       refreshDataViews(STORAGE_KEYS.students);
+    } else if (document.body.dataset.page === "teacher-sheets") {
+      await loadSupabaseTeacherSheetData();
+      refreshDataViews();
     } else {
       await loadSupabaseSchoolData();
       refreshDataViews();
