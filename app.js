@@ -365,6 +365,24 @@ function getStudents() {
   return supabaseStudentsCache.map((student) => ({ ...student }));
 }
 
+async function loadSupabaseStudents() {
+  const client = supabase || (await supabaseInitialization);
+  if (!client) throw new Error("Supabase is not initialized.");
+  const { data, error } = await client
+    .from("students")
+    .select("student_id, student_name, level, class_name, gender")
+    .order("student_name", { ascending: true });
+  if (error) throw error;
+  supabaseStudentsCache = (data || []).map((row) => ({
+    id: String(row.student_id),
+    name: String(row.student_name || ""),
+    level: String(row.level || ""),
+    className: String(row.class_name || ""),
+    gender: row.gender || "",
+  }));
+  return supabaseStudentsCache;
+}
+
 function getAttendance() {
   return supabaseAttendanceCache.map((item) => ({ ...item }));
 }
@@ -2009,14 +2027,18 @@ function setupTeacherSheets() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   if (document.getElementById("sidebar")) renderSidebar();
+  setupStudents();
   window.addEventListener("storage", (event) => refreshDataViews(event.key));
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
-    loadSupabaseSchoolData()
+    const refresh = document.body.dataset.page === "students"
+      ? loadSupabaseStudents()
+      : loadSupabaseSchoolData();
+    refresh
       .then(() => {
         supabaseDataLoadError = null;
         showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
-        refreshDataViews();
+        refreshDataViews(document.body.dataset.page === "students" ? STORAGE_KEYS.students : undefined);
       })
       .catch((error) => {
         supabaseDataLoadError = error;
@@ -2026,7 +2048,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   try {
     await supabaseInitialization;
-    await loadSupabaseSchoolData();
+    if (document.body.dataset.page === "students") {
+      await loadSupabaseStudents();
+      refreshDataViews(STORAGE_KEYS.students);
+    } else {
+      await loadSupabaseSchoolData();
+      refreshDataViews();
+    }
     supabaseDataLoadError = null;
     showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
     window.dispatchEvent(new CustomEvent("classmark:data-updated"));
@@ -2041,7 +2069,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   setupDepartmentForm();
   setupRecords();
   setupReportExport();
-  setupStudents();
   setupTeacherSheets();
   setupReview();
   if (document.body.dataset.page === "overview") {
