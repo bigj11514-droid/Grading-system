@@ -2220,6 +2220,7 @@ function setupTeacherSheets() {
       });
     }
     let supabaseSaveError = null;
+    let serverConfirmedScoreCount = 0;
     try {
       const client = supabase || (await supabaseInitialization);
       if (!client) {
@@ -2245,8 +2246,27 @@ function setupTeacherSheets() {
                 .from("scores")
                 .update(values)
                 .eq("record_id", existingRecord.record_id)
-            : await client.from("scores").insert(row);
+                .select("record_id, student_id, level, subject, term")
+                .single()
+            : await client
+                .from("scores")
+                .insert(row)
+                .select("record_id, student_id, level, subject, term")
+                .single();
           if (result.error) throw result.error;
+          const confirmed = result.data;
+          if (
+            !confirmed ||
+            String(confirmed.student_id) !== String(row.student_id) ||
+            confirmed.level !== row.level ||
+            confirmed.subject !== row.subject ||
+            confirmed.term !== row.term
+          ) {
+            throw new Error(
+              `Supabase did not confirm the saved score for student ${row.student_id}.`,
+            );
+          }
+          serverConfirmedScoreCount += 1;
         }
       }
       if (attendanceRowsToInsert.length) {
@@ -2276,7 +2296,7 @@ function setupTeacherSheets() {
       message.className = "form-message error";
     } else {
       message.textContent = hasScores
-        ? `${localSaveMessage} Supabase saved the entries. Choose another subject to enter its scores.`
+        ? `${localSaveMessage} Supabase confirmed ${serverConfirmedScoreCount} score ${serverConfirmedScoreCount === 1 ? "record" : "records"} in the scores table. Choose another subject to enter its scores.`
         : `${localSaveMessage} Supabase saved the entries.`;
       message.className = "form-message success";
       if (hasScores) subjectSelect.value = "";
