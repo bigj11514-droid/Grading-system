@@ -106,26 +106,45 @@ let supabaseDataLoadError = null;
 let supabaseStudentsCache = [];
 let supabaseAttendanceCache = [];
 let recordClassStudentIds = null;
+const recordClassStudentIdsByClass = new Map();
 let recordClassLoading = false;
 let recordClassLoadError = "";
 let recordClassRequestId = 0;
 let reportClassStudents = null;
 
 function scoreFromSupabase(row) {
+  const value = row && typeof row === "object" ? row : {};
   return {
-    id: row.record_id,
-    studentId: row.student_id,
-    studentName: row.student_name,
-    className: row.class_name,
-    level: row.level,
-    department: row.subject,
-    term: row.term,
-    test1: row.test1,
-    test2: row.test2,
-    groupWork: row.group_work,
-    projectWork: row.project_work,
-    exam: row.exam,
-    createdAt: row.created_at,
+    id: safeText(value.record_id),
+    studentId: safeText(value.student_id),
+    studentName: safeText(value.student_name, "Unnamed student"),
+    className: safeText(value.class_name),
+    level: safeText(value.level),
+    department: safeText(value.subject),
+    term: safeText(value.term),
+    test1: value.test1 ?? null,
+    test2: value.test2 ?? null,
+    groupWork: value.group_work ?? null,
+    projectWork: value.project_work ?? null,
+    exam: value.exam ?? null,
+    createdAt: safeText(value.created_at),
+  };
+}
+
+function safeText(value, fallback = "") {
+  if (value === null || value === undefined) return fallback;
+  const text = String(value).trim();
+  return text || fallback;
+}
+
+function studentFromSupabase(row) {
+  const value = row && typeof row === "object" ? row : {};
+  return {
+    id: safeText(value.student_id),
+    name: safeText(value.student_name, "Unnamed student"),
+    level: safeText(value.level),
+    className: safeText(value.class_name),
+    gender: safeText(value.gender),
   };
 }
 
@@ -335,10 +354,10 @@ async function loadSupabaseSchoolData() {
   supabaseSubjectRows = subjectResult.data || [];
   supabaseSubjectsLoaded = true;
   supabaseTeacherName = profileResult.data?.[0]?.teacher_name || "";
-  supabaseStudentsCache = (studentResult.data || []).map((row) => ({
-    id: String(row.student_id), name: String(row.student_name), level: String(row.level || ""),
-    className: String(row.class_name || ""), gender: row.gender || "",
-  }));
+  supabaseStudentsCache = (Array.isArray(studentResult.data) ? studentResult.data : [])
+    .filter((row) => row && typeof row === "object")
+    .map(studentFromSupabase)
+    .filter((student) => student.id);
   supabaseAttendanceCache = (attendanceResult.data || []).map((row) => ({
     studentId: row.student_id, studentName: row.student_name, className: row.class_name,
     level: row.level, term: row.term, daysPresent: row.days_present, updatedAt: row.updated_at,
@@ -365,11 +384,10 @@ async function loadSupabaseTeacherSheetData() {
   supabaseSubjectRows = subjectResult.data || [];
   supabaseSubjectsLoaded = supabaseSubjectRows.length > 0;
   supabaseTeacherName = profileResult.data?.[0]?.teacher_name || "";
-  supabaseStudentsCache = (studentResult.data || []).map((row) => ({
-    id: String(row.student_id), name: String(row.student_name || ""),
-    level: String(row.level || ""), className: String(row.class_name || ""),
-    gender: row.gender || "",
-  }));
+  supabaseStudentsCache = (Array.isArray(studentResult.data) ? studentResult.data : [])
+    .filter((row) => row && typeof row === "object")
+    .map(studentFromSupabase)
+    .filter((student) => student.id);
   supabaseAttendanceCache = (attendanceResult.data || []).map((row) => ({
     studentId: row.student_id, studentName: row.student_name,
     className: row.class_name, level: row.level, term: row.term,
@@ -459,18 +477,39 @@ async function fetchStudentsByClass(className) {
   if (className) query = query.eq("class_name", className);
   const { data, error } = await query.order("student_name", { ascending: true });
   if (error) throw error;
-  return (data || []).map((row) => ({
-    id: String(row.student_id), name: String(row.student_name || ""),
-    level: String(row.level || ""), className: String(row.class_name || ""),
-    gender: row.gender || "",
-  }));
+  return (Array.isArray(data) ? data : [])
+    .filter((row) => row && typeof row === "object")
+    .map(studentFromSupabase)
+    .filter((student) => student.id);
 }
 
 function populateClassFilter(select, label = "All classes") {
   if (!select) return;
   const selected = select.value;
-  const classes = [...new Set(getStudents().map((student) => student.className).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b));
+  const classOrder = [...CLASSES_BY_LEVEL.Basic, ...CLASSES_BY_LEVEL.JHS];
+  const actualClasses = [...new Set(getStudents().map((student) => safeText(student.className)).filter(Boolean))];
+  const actualClassKeys = new Set(actualClasses.map((name) => {
+    const level = studentLevel("", name);
+    return normalizeClassName(name, level);
+  }));
+  const classes = [...new Set([
+    ...classOrder.filter((name) => !actualClassKeys.has(normalizeClassName(name, studentLevel("", name)))),
+    ...actualClasses,
+  ])]
+    .sort((a, b) => {
+      const levelA = studentLevel("", a);
+      const levelB = studentLevel("", b);
+      const normalizedA = normalizeClassName(a, levelA);
+      const normalizedB = normalizeClassName(b, levelB);
+      const indexA = classOrder.findIndex((name) => normalizeClassName(name, studentLevel("", name)) === normalizedA);
+      const indexB = classOrder.findIndex((name) => normalizeClassName(name, studentLevel("", name)) === normalizedB);
+      if (indexA !== -1 || indexB !== -1) {
+        if (indexA === -1) return 1;
+        if (indexB === -1) return -1;
+        if (indexA !== indexB) return indexA - indexB;
+      }
+      return a.localeCompare(b);
+    });
   select.innerHTML = `<option value="">${label}</option>${classes.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
   select.value = classes.includes(selected) ? selected : "";
 }
@@ -483,13 +522,10 @@ async function loadSupabaseStudents() {
     .select("student_id, student_name, level, class_name, gender")
     .order("student_name", { ascending: true });
   if (error) throw error;
-  supabaseStudentsCache = (data || []).map((row) => ({
-    id: String(row.student_id),
-    name: String(row.student_name || ""),
-    level: String(row.level || ""),
-    className: String(row.class_name || ""),
-    gender: row.gender || "",
-  }));
+  supabaseStudentsCache = (Array.isArray(data) ? data : [])
+    .filter((row) => row && typeof row === "object")
+    .map(studentFromSupabase)
+    .filter((student) => student.id);
   return supabaseStudentsCache;
 }
 
@@ -1192,7 +1228,7 @@ function renderRecords() {
         record.studentId,
         record.className,
         record.term,
-      ].some((value) => value.toLocaleLowerCase().includes(search));
+      ].some((value) => safeText(value).toLocaleLowerCase().includes(search));
       return (
         matchesSearch &&
         (!selectedClass || (classStudentIds && classStudentIds.has(String(record.studentId)))) &&
@@ -1201,7 +1237,7 @@ function renderRecords() {
             record.department === selectedSubject))
       );
     })
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    .sort((a, b) => safeText(b.createdAt).localeCompare(safeText(a.createdAt)));
   target.innerHTML = records.length
     ? `
     <div class="table-wrap"><table class="records-table">
@@ -1210,12 +1246,12 @@ function renderRecords() {
         .map(
           (record) => `
         <tr>
-          <td><div class="student-cell"><span class="student-avatar">${escapeHTML(record.studentName.trim().charAt(0).toUpperCase())}</span><span><strong>${escapeHTML(record.studentName)}</strong><small>${escapeHTML(record.studentId)}</small></span></div></td>
-          <td><strong>${escapeHTML(record.level)} · ${escapeHTML(record.department)}</strong><small class="cell-subtext">${escapeHTML(record.className)}</small></td>
-          <td>${escapeHTML(record.term)}</td>
+          <td><div class="student-cell"><span class="student-avatar">${escapeHTML(safeText(record.studentName, "?").charAt(0).toUpperCase())}</span><span><strong>${escapeHTML(safeText(record.studentName, "Unnamed student"))}</strong><small>${escapeHTML(safeText(record.studentId, "No ID"))}</small></span></div></td>
+          <td><strong>${escapeHTML(safeText(record.level, "Level not set"))} · ${escapeHTML(safeText(record.department, "Subject not set"))}</strong><small class="cell-subtext">${escapeHTML(safeText(record.className, "Class not set"))}</small></td>
+          <td>${escapeHTML(safeText(record.term, "Term not set"))}</td>
           ${COMPONENTS.map((component) => `<td>${scoreValue(record, component.key)}</td>`).join("")}
           <td><span class="score-badge">${formatAverage(recordAverage(record))}</span></td>
-          <td><button class="icon-button delete-record" type="button" data-id="${escapeHTML(record.id)}" aria-label="Delete score record for ${escapeHTML(record.studentName)}" title="Delete record">×</button></td>
+          <td><button class="icon-button delete-record" type="button" data-id="${escapeHTML(safeText(record.id))}" aria-label="Delete score record for ${escapeHTML(safeText(record.studentName, "this student"))}" title="Delete record">×</button></td>
         </tr>`,
         )
         .join("")}</tbody>
@@ -1223,11 +1259,11 @@ function renderRecords() {
     <p class="table-footnote">Showing ${records.length} ${records.length === 1 ? "record" : "records"} · Average is calculated across recorded assessment scores.</p>
   `
     : emptyState(
-        search || department ? "No matching records" : "No score entries yet",
-        search || department
-          ? "Try a different search or department filter."
+      search || department || selectedClass ? "No matching records" : "No score entries yet",
+        search || department || selectedClass
+          ? "Try a different search, class, or department filter."
           : "Score entries added by teachers will appear here.",
-        !search && !department
+        !search && !department && !selectedClass
           ? '<a class="text-link" href="teachers/class-lists.html" target="_self">Open teacher sheets →</a>'
           : "",
       );
@@ -1246,17 +1282,28 @@ function setupRecords() {
   classFilter.addEventListener("change", async () => {
     const selectedClass = classFilter.value;
     const requestId = ++recordClassRequestId;
-    recordClassStudentIds = null;
     recordClassLoadError = "";
-    recordClassLoading = Boolean(selectedClass);
-    renderRecords();
     if (!selectedClass) {
+      recordClassStudentIds = null;
+      recordClassLoading = false;
+      renderRecords();
       return;
     }
+    const cachedIds = recordClassStudentIdsByClass.get(selectedClass);
+    if (cachedIds) {
+      recordClassStudentIds = cachedIds;
+      recordClassLoading = false;
+      renderRecords();
+      return;
+    }
+    recordClassStudentIds = null;
+    recordClassLoading = true;
+    renderRecords();
     try {
       const roster = await fetchStudentsByClass(selectedClass);
       if (requestId !== recordClassRequestId || classFilter.value !== selectedClass) return;
       recordClassStudentIds = new Set(roster.map((student) => student.id));
+      recordClassStudentIdsByClass.set(selectedClass, recordClassStudentIds);
     } catch (error) {
       if (requestId !== recordClassRequestId) return;
       console.error("Could not load class students for records.", error);
