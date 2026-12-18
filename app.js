@@ -106,6 +106,9 @@ let supabaseDataLoadError = null;
 let supabaseStudentsCache = [];
 let supabaseAttendanceCache = [];
 let recordClassStudentIds = null;
+let recordClassLoading = false;
+let recordClassLoadError = "";
+let recordClassRequestId = 0;
 let reportClassStudents = null;
 
 function scoreFromSupabase(row) {
@@ -1168,6 +1171,17 @@ function renderRecords() {
   const department = document.getElementById("record-department").value;
   const selectedClass = document.getElementById("record-class")?.value || "";
   const classStudentIds = recordClassStudentIds;
+  if (selectedClass && recordClassLoading) {
+    target.innerHTML = '<p class="chart-empty">Loading students for this class…</p>';
+    return;
+  }
+  if (selectedClass && recordClassLoadError) {
+    target.innerHTML = emptyState(
+      "Could not load this class",
+      recordClassLoadError,
+    );
+    return;
+  }
   const [selectedLevel, selectedSubject] = department
     ? JSON.parse(department)
     : [];
@@ -1231,23 +1245,26 @@ function setupRecords() {
   populateClassFilter(classFilter);
   classFilter.addEventListener("change", async () => {
     const selectedClass = classFilter.value;
+    const requestId = ++recordClassRequestId;
     recordClassStudentIds = null;
+    recordClassLoadError = "";
+    recordClassLoading = Boolean(selectedClass);
     renderRecords();
     if (!selectedClass) {
-      recordClassStudentIds = null;
-      renderRecords();
       return;
     }
-    const requestedClass = selectedClass;
     try {
       const roster = await fetchStudentsByClass(selectedClass);
-      if (classFilter.value !== requestedClass) return;
+      if (requestId !== recordClassRequestId || classFilter.value !== selectedClass) return;
       recordClassStudentIds = new Set(roster.map((student) => student.id));
     } catch (error) {
+      if (requestId !== recordClassRequestId) return;
       console.error("Could not load class students for records.", error);
-      recordClassStudentIds = new Set();
+      recordClassLoadError = error.message || "Check the Supabase students table and read policies.";
+    } finally {
+      if (requestId === recordClassRequestId) recordClassLoading = false;
     }
-    renderRecords();
+    if (requestId === recordClassRequestId) renderRecords();
   });
   search.addEventListener("input", renderRecords);
   document
