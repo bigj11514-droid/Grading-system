@@ -215,7 +215,6 @@ async function loadSupabaseSchoolData() {
   const legacyTeacherName = readStorage(STORAGE_KEYS.teacherName, "");
   const legacyStudents = readStorage(STORAGE_KEYS.students, []);
   const legacyAttendance = readStorage(STORAGE_KEYS.attendance, []);
-  const hasTeacherProfile = (profileResult.data || []).length > 0;
   const studentsToMigrate = (Array.isArray(legacyStudents) ? legacyStudents : [])
     .map((student) => ({
       student_id: String(student.id ?? student.studentId ?? ""),
@@ -255,21 +254,34 @@ async function loadSupabaseSchoolData() {
     }
   }
   if (subjectsToMigrate.length) {
-    const { error } = await client
-      .from("subjects")
-      .upsert(subjectsToMigrate, { onConflict: "level,subject_name" });
-    if (error) throw error;
+    for (const subject of subjectsToMigrate) {
+      const { data: existingSubject, error: selectError } = await client
+        .from("subjects")
+        .select("level")
+        .eq("level", subject.level)
+        .eq("subject_name", subject.subject_name)
+        .maybeSingle();
+      if (selectError) throw selectError;
+      if (existingSubject) continue;
+      const { error } = await client.from("subjects").insert(subject);
+      if (error) throw error;
+    }
   }
-  if (legacyTeacherName && !hasTeacherProfile) {
-    const { error } = await client.from("teacher_profiles").upsert(
-      {
+  if (legacyTeacherName) {
+    const { data: existingProfile, error: selectError } = await client
+      .from("teacher_profiles")
+      .select("profile_id")
+      .eq("profile_id", "default")
+      .maybeSingle();
+    if (selectError) throw selectError;
+    if (!existingProfile) {
+      const { error } = await client.from("teacher_profiles").insert({
         profile_id: "default",
         teacher_name: legacyTeacherName,
         updated_at: new Date().toISOString(),
-      },
-      { onConflict: "profile_id" },
-    );
-    if (error) throw error;
+      });
+      if (error) throw error;
+    }
   }
   if (studentsToMigrate.length) {
     for (const student of studentsToMigrate) {
@@ -721,15 +733,24 @@ function setupTeacherProfile() {
       try {
         const client = supabase || (await supabaseInitialization);
         if (!client) throw new Error("Supabase is not initialized.");
-        const { error } = await client.from("teacher_profiles").upsert(
-          {
-            profile_id: "default",
-            teacher_name: name,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "profile_id" },
-        );
-        if (error) throw error;
+        const { data: existingProfile, error: selectError } = await client
+          .from("teacher_profiles")
+          .select("profile_id")
+          .eq("profile_id", "default")
+          .maybeSingle();
+        if (selectError) throw selectError;
+        const profile = {
+          profile_id: "default",
+          teacher_name: name,
+          updated_at: new Date().toISOString(),
+        };
+        const result = existingProfile
+          ? await client.from("teacher_profiles").update({
+              teacher_name: profile.teacher_name,
+              updated_at: profile.updated_at,
+            }).eq("profile_id", "default")
+          : await client.from("teacher_profiles").insert(profile);
+        if (result.error) throw result.error;
         supabaseTeacherName = name;
         updateName();
         dialog.close();
@@ -1072,10 +1093,20 @@ function setupDepartmentForm() {
     try {
       const client = supabase || (await supabaseInitialization);
       if (!client) throw new Error("Supabase is not initialized.");
-      const { error } = await client.from("subjects").upsert(
-        { level, subject_name: input },
-        { onConflict: "level,subject_name" },
-      );
+      const { data: existingSubject, error: selectError } = await client
+        .from("subjects")
+        .select("level")
+        .eq("level", level)
+        .eq("subject_name", input)
+        .maybeSingle();
+      if (selectError) throw selectError;
+      if (existingSubject) {
+        throw new Error("That subject already exists for this level.");
+      }
+      const { error } = await client.from("subjects").insert({
+        level,
+        subject_name: input,
+      });
       if (error) throw error;
     } catch (error) {
       console.error("Could not save this subject to Supabase.", error);
@@ -2180,8 +2211,26 @@ function setupTeacherSheets() {
         );
       }
       if (scoreRowsToInsert.length) {
-        const { error } = await client.from("scores").upsert(scoreRowsToInsert);
-        if (error) throw error;
+        for (const row of scoreRowsToInsert) {
+          const { data: existingRecord, error: selectError } = await client
+            .from("scores")
+            .select("record_id")
+            .eq("student_id", row.student_id)
+            .eq("level", row.level)
+            .eq("subject", row.subject)
+            .eq("term", row.term)
+            .maybeSingle();
+          if (selectError) throw selectError;
+          const values = { ...row };
+          delete values.record_id;
+          const result = existingRecord
+            ? await client
+                .from("scores")
+                .update(values)
+                .eq("record_id", existingRecord.record_id)
+            : await client.from("scores").insert(row);
+          if (result.error) throw result.error;
+        }
       }
       if (attendanceRowsToInsert.length) {
         for (const row of attendanceRowsToInsert) {
