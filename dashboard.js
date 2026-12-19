@@ -175,7 +175,8 @@ async function fetchDashboardRowsFromCandidates(client, tables, label) {
     const subject = dashboardFirst(row, "subject", "subject_name", "department");
     const term = dashboardFirst(row, "term", "academic_term", "academicTerm");
     const id = dashboardFirst(row, "record_id", "score_record_id", "score_id", "attendance_id", "id");
-    const identity = studentId && (subject || term)
+    const isAttendance = label.includes("attendance");
+    const identity = studentId && (isAttendance ? term : subject && term)
       ? `${studentId}\u0000${dashboardFirst(row, "level")}\u0000${subject || ""}\u0000${normalizeDashboardTerm(term)}`
       : id !== undefined
         ? `${row.__source_table}\u0000${id}`

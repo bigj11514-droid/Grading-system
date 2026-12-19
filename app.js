@@ -232,7 +232,7 @@ async function fetchCompatibleRows(client, tables, label) {
     const id = firstPresent(row, "record_id", "score_record_id", "score_id", "attendance_record_id", "attendance_id", "id");
     const parts = [studentId, subject, term]
       .map((value) => safeText(value).toLocaleLowerCase());
-    return studentId && (subject || label.includes("attendance") && term)
+    return studentId && (label.includes("attendance") ? term : subject && term)
       ? parts.join("\u0000")
       : id !== undefined
         ? `${row.__source_table}:id:${id}`
