@@ -198,8 +198,8 @@ async function refreshDashboardData() {
     const client = window.supabase || createClient(DASHBOARD_SUPABASE_URL, DASHBOARD_SUPABASE_KEY);
     const [studentRows, scoreRead, attendanceRead, subjectRows, profileRows] = await Promise.all([
       fetchAllDashboardRows(client, "students", "student_id, student_name, level, class_name, gender"),
-      fetchDashboardRowsFromCandidates(client, ["scores", "score_records"], "score records"),
-      fetchDashboardRowsFromCandidates(client, ["attendance", "attendance_records"], "attendance records"),
+      fetchDashboardRowsFromCandidates(client, ["scores"], "score records"),
+      fetchDashboardRowsFromCandidates(client, ["attendance"], "attendance records"),
       fetchAllDashboardRows(client, "subjects", "level, subject_name"),
       fetchAllDashboardRows(client, "teacher_profiles", "profile_id, teacher_name"),
     ]);

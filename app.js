@@ -355,7 +355,7 @@ async function loadSupabaseSchoolData() {
   if (!client) throw new Error("Supabase is not initialized.");
 
   let [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
-    fetchCompatibleRows(client, ["scores", "score_records"], "score records"),
+    fetchCompatibleRows(client, ["scores"], "score records"),
     client.from("subjects").select("level, subject_name"),
     client
       .from("teacher_profiles")
@@ -363,7 +363,7 @@ async function loadSupabaseSchoolData() {
       .eq("profile_id", "default")
       .limit(1),
     client.from("students").select("student_id, student_name, level, class_name, gender"),
-    fetchCompatibleRows(client, ["attendance", "attendance_records"], "attendance records"),
+    fetchCompatibleRows(client, ["attendance"], "attendance records"),
   ]);
   for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
     if (result.error) throw result.error;
@@ -499,7 +499,7 @@ async function loadSupabaseSchoolData() {
 
   if (recordsToMigrate.length || subjectsToMigrate.length || legacyTeacherName || studentsToMigrate.length || attendanceToMigrate.length) {
     [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
-      fetchCompatibleRows(client, ["scores", "score_records"], "score records"),
+      fetchCompatibleRows(client, ["scores"], "score records"),
       client.from("subjects").select("level, subject_name"),
       client
         .from("teacher_profiles")
@@ -507,7 +507,7 @@ async function loadSupabaseSchoolData() {
         .eq("profile_id", "default")
         .limit(1),
       client.from("students").select("student_id, student_name, level, class_name, gender"),
-      fetchCompatibleRows(client, ["attendance", "attendance_records"], "attendance records"),
+      fetchCompatibleRows(client, ["attendance"], "attendance records"),
     ]);
     for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
       if (result.error) throw result.error;
@@ -543,11 +543,11 @@ async function loadSupabaseTeacherSheetData() {
   const client = supabase || (await supabaseInitialization);
   if (!client) throw new Error("Supabase is not initialized.");
   const [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
-    fetchCompatibleRows(client, ["scores", "score_records"], "score records"),
+    fetchCompatibleRows(client, ["scores"], "score records"),
     client.from("subjects").select("level, subject_name"),
     client.from("teacher_profiles").select("teacher_name").eq("profile_id", "default").limit(1),
     client.from("students").select("student_id, student_name, level, class_name, gender"),
-    fetchCompatibleRows(client, ["attendance", "attendance_records"], "attendance records"),
+    fetchCompatibleRows(client, ["attendance"], "attendance records"),
   ]);
   for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
     if (result.error) throw result.error;
