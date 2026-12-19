@@ -57,6 +57,20 @@ function showSupabaseStatus(message, isError = false) {
   status.style.borderColor = isError ? "#efc4c4" : "#cbdcf2";
 }
 
+function supabaseStatusMessage() {
+  const notes = [];
+  for (const [label, result] of Object.entries(supabaseReadDiagnostics)) {
+    if (result.sources?.length) {
+      notes.push(`${label} read from ${result.sources.map((source) => source.split(" ")[0]).join(", ")}`);
+    }
+    if (result.warnings?.length) {
+      notes.push(`${label}: ${result.warnings.join("; ")}`);
+    }
+  }
+  const counts = `Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`;
+  return notes.length ? `${counts} · ${notes.join(" · ")}` : counts;
+}
+
 const CURRICULUM = {
   Basic: [
     "English Language",
@@ -111,23 +125,167 @@ let recordClassLoading = false;
 let recordClassLoadError = "";
 let recordClassRequestId = 0;
 let reportClassStudents = null;
+let reportClassLoading = false;
+let reportClassLoadError = "";
+let supabaseReadDiagnostics = { scores: [], attendance: [] };
+
+function firstPresent(row, ...keys) {
+  for (const key of keys) {
+    if (row?.[key] !== null && row?.[key] !== undefined) return row[key];
+  }
+  return undefined;
+}
+
+function normalizeAcademicTerm(value) {
+  return safeText(value, "Term not set")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[,.:;_-]/g, "");
+}
+
+function sameAcademicTerm(left, right) {
+  return normalizeAcademicTerm(left) === normalizeAcademicTerm(right);
+}
+
+function normalizeClassLabel(value, level = "") {
+  const source = safeText(value);
+  if (!source) return "Class not set";
+  const normalized = source.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+  const gradeWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  const match = normalized.match(/^(basic|class)\s*(\d+|one|two|three|four|five|six)$/);
+  if (match) {
+    const grade = Number(match[2]) || gradeWords[match[2]];
+    if (grade >= 1 && grade <= 6) return `Basic ${grade}`;
+  }
+  const jhsMatch = normalized.match(/^jhs\s*(\d+)$/);
+  if (jhsMatch && Number(jhsMatch[1]) >= 1 && Number(jhsMatch[1]) <= 3)
+    return `JHS ${Number(jhsMatch[1])}`;
+  return source;
+}
+
+function sortClassLabels(values) {
+  const order = [...CLASSES_BY_LEVEL.Basic, ...CLASSES_BY_LEVEL.JHS];
+  return [...new Set(values.map((value) => normalizeClassLabel(value)).filter(Boolean))]
+    .sort((a, b) => {
+      const left = order.indexOf(a);
+      const right = order.indexOf(b);
+      if (left >= 0 || right >= 0) {
+        if (left < 0) return 1;
+        if (right < 0) return -1;
+        if (left !== right) return left - right;
+      }
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+    });
+}
+
+function classNameAliases(className) {
+  const canonical = normalizeClassLabel(className);
+  const match = canonical.match(/^(Basic|JHS)\s+(\d+)$/);
+  if (!match) return [className];
+  const [, level, number] = match;
+  const aliases = level === "Basic"
+    ? [`Basic ${number}`, `Basic${number}`, `Class ${number}`, `Class${number}`]
+    : [`JHS ${number}`, `JHS${number}`];
+  return [...new Set(aliases.flatMap((value) => [value, value.toLocaleLowerCase(), value.toLocaleUpperCase()]))];
+}
+
+async function fetchCompatibleRows(client, tables, label) {
+  const allRows = [];
+  const sources = [];
+  const warnings = [];
+  for (const table of tables) {
+    const rows = [];
+    let offset = 0;
+    let tableError = null;
+    while (true) {
+      const { data, error } = await client
+        .from(table)
+        .select("*")
+        .range(offset, offset + 999);
+      if (error) {
+        tableError = error;
+        break;
+      }
+      const page = Array.isArray(data) ? data.filter((row) => row && typeof row === "object") : [];
+      rows.push(...page);
+      if (page.length < 1000) break;
+      offset += 1000;
+    }
+    if (tableError) {
+      warnings.push(`${table}: ${tableError.message}`);
+      console.warn(`Could not read ${label} from ${table}.`, tableError);
+      continue;
+    }
+    if (rows.length) {
+      sources.push(`${table} (${rows.length})`);
+      allRows.push(...rows.map((row) => ({ ...row, __source_table: table })));
+    }
+  }
+  const identity = (row) => {
+    const explicitId = firstPresent(row, "record_id", "score_record_id", "score_id", "attendance_record_id", "attendance_id");
+    if (explicitId !== undefined && explicitId !== "") return `id:${explicitId}`;
+    const studentId = firstPresent(row, "student_id", "studentId");
+    const term = firstPresent(row, "term", "academic_term", "academicTerm");
+    const subject = firstPresent(row, "subject", "subject_name", "department");
+    const parts = [studentId, firstPresent(row, "level"), subject, term]
+      .map((value) => safeText(value).toLocaleLowerCase());
+    return studentId && (subject || term)
+      ? parts.join("\u0000")
+      : firstPresent(row, "id") !== undefined
+        ? `${row.__source_table}:id:${row.id}`
+        : `row:${JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key]) => key !== "__source_table")))}`;
+  };
+  const uniqueRows = new Map();
+  for (const row of allRows) {
+    const key = identity(row);
+    if (!uniqueRows.has(key)) uniqueRows.set(key, row);
+  }
+  if (!allRows.length && warnings.length === tables.length) {
+    throw new Error(`Could not read ${label}: ${warnings.join("; ")}`);
+  }
+  if (!uniqueRows.size) {
+    warnings.push(`No rows returned from ${tables.join(" or ")}; check table names and SELECT policies.`);
+    console.warn(`${label} query returned no rows.`, warnings);
+  }
+  return {
+    data: [...uniqueRows.values()],
+    error: null,
+    sources,
+    warnings,
+  };
+}
 
 function scoreFromSupabase(row) {
   const value = row && typeof row === "object" ? row : {};
+  const className = normalizeClassLabel(firstPresent(value, "class_name", "className", "class"), safeText(value.level));
   return {
-    id: safeText(value.record_id),
-    studentId: safeText(value.student_id),
-    studentName: safeText(value.student_name, "Unnamed student"),
-    className: safeText(value.class_name),
-    level: safeText(value.level),
-    department: safeText(value.subject),
-    term: safeText(value.term),
-    test1: value.test1 ?? null,
-    test2: value.test2 ?? null,
-    groupWork: value.group_work ?? null,
-    projectWork: value.project_work ?? null,
-    exam: value.exam ?? null,
-    createdAt: safeText(value.created_at),
+    id: safeText(firstPresent(value, "record_id", "score_record_id", "score_id", "id")),
+    studentId: safeText(firstPresent(value, "student_id", "studentId")),
+    studentName: safeText(firstPresent(value, "student_name", "studentName"), "Unnamed student"),
+    className,
+    level: safeText(value.level) || studentLevel("", className),
+    department: safeText(firstPresent(value, "subject", "subject_name", "department")),
+    term: safeText(firstPresent(value, "term", "academic_term", "academicTerm"), "Term not set"),
+    test1: firstPresent(value, "test1", "test_1", "test1_score", "test_1_score") ?? null,
+    test2: firstPresent(value, "test2", "test_2", "test2_score", "test_2_score") ?? null,
+    groupWork: firstPresent(value, "group_work", "groupWork", "group_work_score") ?? null,
+    projectWork: firstPresent(value, "project_work", "projectWork", "project_work_score") ?? null,
+    exam: firstPresent(value, "exam", "examination", "exam_score") ?? null,
+    createdAt: safeText(firstPresent(value, "created_at", "updated_at", "createdAt")),
+  };
+}
+
+function attendanceFromSupabase(row) {
+  const value = row && typeof row === "object" ? row : {};
+  const className = normalizeClassLabel(firstPresent(value, "class_name", "className", "class"), safeText(value.level));
+  return {
+    studentId: safeText(firstPresent(value, "student_id", "studentId")),
+    studentName: safeText(firstPresent(value, "student_name", "studentName"), "Unnamed student"),
+    className,
+    level: safeText(value.level) || studentLevel("", className),
+    term: safeText(firstPresent(value, "term", "academic_term", "academicTerm"), "Term not set"),
+    daysPresent: firstPresent(value, "days_present", "daysPresent", "attendance_days", "total_days_present") ?? null,
+    updatedAt: safeText(firstPresent(value, "updated_at", "created_at", "updatedAt")),
   };
 }
 
@@ -139,11 +297,12 @@ function safeText(value, fallback = "") {
 
 function studentFromSupabase(row) {
   const value = row && typeof row === "object" ? row : {};
+  const level = safeText(value.level);
   return {
     id: safeText(value.student_id),
     name: safeText(value.student_name, "Unnamed student"),
-    level: safeText(value.level),
-    className: safeText(value.class_name),
+    level,
+    className: normalizeClassLabel(firstPresent(value, "class_name", "className", "class"), level),
     gender: safeText(value.gender),
   };
 }
@@ -167,25 +326,24 @@ function scoreToSupabase(record) {
 }
 
 async function saveAttendanceRow(client, row, updateExisting = true) {
-  const { data: existing, error: selectError } = await client
+  const { data: existingRows, error: selectError } = await client
     .from("attendance")
-    .select("student_id")
-    .eq("student_id", row.student_id)
-    .eq("term", row.term)
-    .maybeSingle();
+    .select("student_id, term")
+    .eq("student_id", row.student_id);
   if (selectError) throw selectError;
+  const existing = (existingRows || []).find((item) => sameAcademicTerm(item.term, row.term));
   if (!existing) {
     const { error } = await client.from("attendance").insert(row);
     if (error) throw error;
     return;
   }
   if (!updateExisting) return;
-  const { student_id, term, ...values } = row;
+  const { student_id, ...values } = row;
   const { error } = await client
     .from("attendance")
     .update(values)
     .eq("student_id", student_id)
-    .eq("term", term);
+    .eq("term", existing.term);
   if (error) throw error;
 }
 
@@ -194,7 +352,7 @@ async function loadSupabaseSchoolData() {
   if (!client) throw new Error("Supabase is not initialized.");
 
   let [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
-    client.from("scores").select("*"),
+    fetchCompatibleRows(client, ["scores", "score_records"], "score records"),
     client.from("subjects").select("level, subject_name"),
     client
       .from("teacher_profiles")
@@ -202,7 +360,7 @@ async function loadSupabaseSchoolData() {
       .eq("profile_id", "default")
       .limit(1),
     client.from("students").select("student_id, student_name, level, class_name, gender"),
-    client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+    fetchCompatibleRows(client, ["attendance", "attendance_records"], "attendance records"),
   ]);
   for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
     if (result.error) throw result.error;
@@ -246,9 +404,12 @@ async function loadSupabaseSchoolData() {
       gender: student.gender || null,
     }))
     .filter((student) => student.student_id && student.student_name);
-  const existingAttendanceIds = new Set((attendanceResult.data || []).map((row) => `${row.student_id}\u0000${row.term}`));
+  const existingAttendanceIds = new Set((attendanceResult.data || []).map((row) => {
+    const item = attendanceFromSupabase(row);
+    return `${item.studentId}\u0000${normalizeAcademicTerm(item.term)}`;
+  }));
   const attendanceToMigrate = (Array.isArray(legacyAttendance) ? legacyAttendance : [])
-    .filter((item) => !existingAttendanceIds.has(`${item.studentId}\u0000${item.term}`))
+    .filter((item) => !existingAttendanceIds.has(`${item.studentId}\u0000${normalizeAcademicTerm(item.term)}`))
     .map((item) => ({
       student_id: item.studentId,
       student_name: item.studentName,
@@ -333,9 +494,9 @@ async function loadSupabaseSchoolData() {
   if (Array.isArray(legacyStudents)) localStorage.removeItem(STORAGE_KEYS.students);
   if (Array.isArray(legacyAttendance)) localStorage.removeItem(STORAGE_KEYS.attendance);
 
-  if (recordsToMigrate.length || subjectsToMigrate.length || (legacyTeacherName && !hasTeacherProfile) || studentsToMigrate.length || attendanceToMigrate.length) {
+  if (recordsToMigrate.length || subjectsToMigrate.length || legacyTeacherName || studentsToMigrate.length || attendanceToMigrate.length) {
     [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
-      client.from("scores").select("*"),
+      fetchCompatibleRows(client, ["scores", "score_records"], "score records"),
       client.from("subjects").select("level, subject_name"),
       client
         .from("teacher_profiles")
@@ -343,7 +504,7 @@ async function loadSupabaseSchoolData() {
         .eq("profile_id", "default")
         .limit(1),
       client.from("students").select("student_id, student_name, level, class_name, gender"),
-      client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+      fetchCompatibleRows(client, ["attendance", "attendance_records"], "attendance records"),
     ]);
     for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
       if (result.error) throw result.error;
@@ -358,10 +519,18 @@ async function loadSupabaseSchoolData() {
     .filter((row) => row && typeof row === "object")
     .map(studentFromSupabase)
     .filter((student) => student.id);
-  supabaseAttendanceCache = (attendanceResult.data || []).map((row) => ({
-    studentId: row.student_id, studentName: row.student_name, className: row.class_name,
-    level: row.level, term: row.term, daysPresent: row.days_present, updatedAt: row.updated_at,
-  }));
+  const studentsById = new Map(supabaseStudentsCache.map((student) => [student.id, student]));
+  supabaseRecordsCache = supabaseRecordsCache.map((record) => {
+    const student = studentsById.get(record.studentId);
+    return {
+      ...record,
+      studentName: record.studentName === "Unnamed student" ? student?.name || record.studentName : record.studentName,
+      className: record.className === "Class not set" || !record.className ? student?.className || record.className : record.className,
+      level: !record.level || record.level === "Basic" && student?.level === "JHS" ? student?.level || record.level : record.level,
+    };
+  });
+  supabaseAttendanceCache = (attendanceResult.data || []).map(attendanceFromSupabase);
+  supabaseReadDiagnostics = { scores: scoreResult, attendance: attendanceResult };
 }
 
 // The marking sheet is read-only during startup: loading a class roster must
@@ -371,11 +540,11 @@ async function loadSupabaseTeacherSheetData() {
   const client = supabase || (await supabaseInitialization);
   if (!client) throw new Error("Supabase is not initialized.");
   const [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
-    client.from("scores").select("*"),
+    fetchCompatibleRows(client, ["scores", "score_records"], "score records"),
     client.from("subjects").select("level, subject_name"),
     client.from("teacher_profiles").select("teacher_name").eq("profile_id", "default").limit(1),
     client.from("students").select("student_id, student_name, level, class_name, gender"),
-    client.from("attendance").select("student_id, student_name, class_name, level, term, days_present, updated_at"),
+    fetchCompatibleRows(client, ["attendance", "attendance_records"], "attendance records"),
   ]);
   for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
     if (result.error) throw result.error;
@@ -388,11 +557,18 @@ async function loadSupabaseTeacherSheetData() {
     .filter((row) => row && typeof row === "object")
     .map(studentFromSupabase)
     .filter((student) => student.id);
-  supabaseAttendanceCache = (attendanceResult.data || []).map((row) => ({
-    studentId: row.student_id, studentName: row.student_name,
-    className: row.class_name, level: row.level, term: row.term,
-    daysPresent: row.days_present, updatedAt: row.updated_at,
-  }));
+  const studentsById = new Map(supabaseStudentsCache.map((student) => [student.id, student]));
+  supabaseRecordsCache = supabaseRecordsCache.map((record) => {
+    const student = studentsById.get(record.studentId);
+    return {
+      ...record,
+      studentName: record.studentName === "Unnamed student" ? student?.name || record.studentName : record.studentName,
+      className: record.className === "Class not set" || !record.className ? student?.className || record.className : record.className,
+      level: !record.level || record.level === "Basic" && student?.level === "JHS" ? student?.level || record.level : record.level,
+    };
+  });
+  supabaseAttendanceCache = (attendanceResult.data || []).map(attendanceFromSupabase);
+  supabaseReadDiagnostics = { scores: scoreResult, attendance: attendanceResult };
 }
 
 function readStorage(key, fallback) {
@@ -474,7 +650,7 @@ async function fetchStudentsByClass(className) {
   let query = client
     .from("students")
     .select("student_id, student_name, level, class_name, gender");
-  if (className) query = query.eq("class_name", className);
+  if (className) query = query.in("class_name", classNameAliases(className));
   const { data, error } = await query.order("student_name", { ascending: true });
   if (error) throw error;
   return (Array.isArray(data) ? data : [])
@@ -486,30 +662,11 @@ async function fetchStudentsByClass(className) {
 function populateClassFilter(select, label = "All classes") {
   if (!select) return;
   const selected = select.value;
-  const classOrder = [...CLASSES_BY_LEVEL.Basic, ...CLASSES_BY_LEVEL.JHS];
-  const actualClasses = [...new Set(getStudents().map((student) => safeText(student.className)).filter(Boolean))];
-  const actualClassKeys = new Set(actualClasses.map((name) => {
-    const level = studentLevel("", name);
-    return normalizeClassName(name, level);
-  }));
-  const classes = [...new Set([
-    ...classOrder.filter((name) => !actualClassKeys.has(normalizeClassName(name, studentLevel("", name)))),
-    ...actualClasses,
-  ])]
-    .sort((a, b) => {
-      const levelA = studentLevel("", a);
-      const levelB = studentLevel("", b);
-      const normalizedA = normalizeClassName(a, levelA);
-      const normalizedB = normalizeClassName(b, levelB);
-      const indexA = classOrder.findIndex((name) => normalizeClassName(name, studentLevel("", name)) === normalizedA);
-      const indexB = classOrder.findIndex((name) => normalizeClassName(name, studentLevel("", name)) === normalizedB);
-      if (indexA !== -1 || indexB !== -1) {
-        if (indexA === -1) return 1;
-        if (indexB === -1) return -1;
-        if (indexA !== indexB) return indexA - indexB;
-      }
-      return a.localeCompare(b);
-    });
+  const classes = sortClassLabels([
+    ...CLASSES_BY_LEVEL.Basic,
+    ...CLASSES_BY_LEVEL.JHS,
+    ...getStudents().map((student) => student.className),
+  ]);
   select.innerHTML = `<option value="">${label}</option>${classes.map((name) => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}`;
   select.value = classes.includes(selected) ? selected : "";
 }
@@ -945,10 +1102,10 @@ function getReviewItems(term, rosterStudents = getStudents(), selectedClass = ""
         const record = records.find(
           (item) =>
             item.studentId === student.id &&
-            item.className === className &&
+            normalizeClassLabel(item.className) === normalizeClassLabel(className) &&
             item.level === level &&
             item.department === subject &&
-            item.term === term,
+            sameAcademicTerm(item.term, term),
         );
         if (!record) {
           studentsWithoutRecords += 1;
@@ -1350,14 +1507,18 @@ function updateReportTermOptions() {
   const termSelect = document.getElementById("report-term");
   if (!termSelect) return;
   const selectedTerm = termSelect.value;
-  const terms = [
-    ...new Set(
-      [
-        ...getRecords().map((record) => record.term),
-        ...getAttendance().map((item) => item.term),
-      ].filter(Boolean),
-    ),
-  ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const termsByKey = new Map();
+  for (const value of [
+    ...getRecords().map((record) => record.term),
+    ...getAttendance().map((item) => item.term),
+  ]) {
+    const term = safeText(value, "Term not set");
+    const key = normalizeAcademicTerm(term);
+    if (!termsByKey.has(key)) termsByKey.set(key, term);
+  }
+  const terms = [...termsByKey.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
+  );
   termSelect.innerHTML = `<option value="">All terms</option>${terms
     .map(
       (term) =>
@@ -1426,7 +1587,7 @@ function updateTerminalPrintTemplate(student, term, report, attendanceRecord) {
 
   const classAverages = new Map();
   getRecords()
-    .filter((record) => record.term === term && record.className === className)
+    .filter((record) => sameAcademicTerm(record.term, term) && normalizeClassLabel(record.className) === normalizeClassLabel(className))
     .forEach((record) => {
       const score = terminalReportScores(record).total;
       if (score === null) return;
@@ -1468,20 +1629,32 @@ function updateTerminalPrintTemplate(student, term, report, attendanceRecord) {
 
 function renderReports() {
   const term = document.getElementById("report-term").value;
+  const selectedClass = document.getElementById("report-class")?.value || "";
+  const rosterById = new Map(
+    [...getStudents(), ...(reportClassStudents || [])].map((student) => [
+      String(student.id), student.className,
+    ]),
+  );
+  const belongsToClass = (row) => !selectedClass ||
+    normalizeClassLabel(row.className) === normalizeClassLabel(selectedClass) ||
+    normalizeClassLabel(rosterById.get(String(row.studentId))) === normalizeClassLabel(selectedClass);
   const records = getRecords().filter(
-    (record) => !term || record.term === term,
+    (record) => (!term || sameAcademicTerm(record.term, term)) && belongsToClass(record),
   );
   const attendance = getAttendance().filter(
-    (item) => !term || item.term === term,
+    (item) => (!term || sameAcademicTerm(item.term, term)) && belongsToClass(item),
   );
   const studentSelect = document.getElementById("report-student");
-  const selectedClass = document.getElementById("report-class")?.value || "";
   const students = selectedClass && reportClassStudents
     ? reportClassStudents.map((student) => ({
         studentId: student.id, studentName: student.name, className: student.className,
       }))
     : [
     ...new Map([
+      ...getStudents().filter((student) => student.id).map((student) => [
+        student.id,
+        { studentId: student.id, studentName: student.name, className: student.className },
+      ]),
       ...records.map((record) => [
         record.studentId,
         {
@@ -1499,8 +1672,8 @@ function renderReports() {
         },
       ]),
     ]).values(),
-  ].filter((student) => !selectedClass || student.className === selectedClass)
-    .sort((a, b) => a.studentName.localeCompare(b.studentName));
+  ].filter((student) => student.studentId && (!selectedClass || normalizeClassLabel(student.className) === normalizeClassLabel(selectedClass)))
+    .sort((a, b) => safeText(a.studentName).localeCompare(safeText(b.studentName)));
   const selected = studentSelect.value;
   studentSelect.innerHTML = `<option value="">Choose a student</option>${students
     .map(
@@ -1514,13 +1687,13 @@ function renderReports() {
     ? selected
     : "";
   const report = term
-    ? records.filter((record) => record.studentId === studentSelect.value)
+    ? records.filter((record) => String(record.studentId) === studentSelect.value)
     : [];
   const selectedStudent = students.find(
-    (student) => student.studentId === studentSelect.value,
+    (student) => String(student.studentId) === studentSelect.value,
   );
   const studentAttendance = attendance.find(
-    (item) => item.studentId === studentSelect.value,
+    (item) => String(item.studentId) === studentSelect.value,
   );
   const overallScore = average(
     report
@@ -1529,7 +1702,11 @@ function renderReports() {
   );
   updateTerminalPrintTemplate(selectedStudent, term, report, studentAttendance);
   document.getElementById("report-card").innerHTML =
-    selectedStudent && term
+    selectedClass && reportClassLoading
+      ? '<p class="chart-empty">Loading students for this class…</p>'
+      : selectedClass && reportClassLoadError
+        ? emptyState("Could not load this class", reportClassLoadError)
+        : selectedStudent && term
       ? `
     <div class="report-heading"><div><h3>${escapeHTML(selectedStudent.studentName)}</h3><p>${escapeHTML(selectedStudent.studentId)} · ${escapeHTML(selectedStudent.className)} · ${escapeHTML(term)}</p></div>
     <span class="score-badge">Overall ${formatAverage(overallScore)}${overallScore === null ? "" : ` · Grade ${terminalGrade(overallScore)}`}</span></div>
@@ -1628,9 +1805,7 @@ function renderReports() {
         ]),
       ).values(),
     ].sort((a, b) => b.average - a.average);
-  const classNames = [
-    ...new Set(records.map((record) => record.className)),
-  ].sort();
+  const classNames = sortClassLabels(records.map((record) => record.className));
   const subjects = getSubjects();
   document.getElementById("overall-rankings").innerHTML = records.length
     ? `
@@ -1679,10 +1854,10 @@ function setupReportExport() {
   button.addEventListener("click", () => {
     const term = document.getElementById("report-term").value;
     const records = getRecords().filter(
-      (record) => !term || record.term === term,
+      (record) => !term || sameAcademicTerm(record.term, term),
     );
     const attendance = getAttendance().filter(
-      (item) => !term || item.term === term,
+      (item) => !term || sameAcademicTerm(item.term, term),
     );
     const attendanceByStudent = new Map(
       attendance.map((item) => [
@@ -2018,20 +2193,9 @@ function setupTeacherSheets() {
     try {
       const client = supabase || (await supabaseInitialization);
       if (!client) throw new Error("Supabase is not initialized.");
-      const { data, error } = await client
-        .from("students")
-        .select("student_id, student_name, level, class_name, gender")
-        .eq("class_name", selectedClass)
-        .order("student_name", { ascending: true });
-      if (error) throw error;
+      const students = await fetchStudentsByClass(selectedClass);
       if (requestId !== rosterRequest || selectedClass !== classSelect.value) return;
-      sheetStudents = (data || []).map((row) => ({
-        id: String(row.student_id),
-        name: String(row.student_name || ""),
-        level: String(row.level || ""),
-        className: String(row.class_name || ""),
-        gender: row.gender || "",
-      }));
+      sheetStudents = students;
       render();
     } catch (error) {
       if (requestId !== rosterRequest) return;
@@ -2067,10 +2231,10 @@ function setupTeacherSheets() {
               item.studentId === student.id &&
               item.level === level &&
               item.department === subject &&
-              item.term === term,
+              sameAcademicTerm(item.term, term),
           );
           const studentAttendance = attendance.find(
-            (item) => item.studentId === student.id && item.term === term,
+            (item) => item.studentId === student.id && sameAcademicTerm(item.term, term),
           );
           return `<tr><td>${index + 1}</td><td>${escapeHTML(student.id)}</td><td><strong>${escapeHTML(student.name)}</strong></td>
           <td><input aria-label="Total attendance days for ${escapeHTML(student.name)}" type="number" min="0" max="365" step="1" data-attendance="${escapeHTML(student.id)}" value="${studentAttendance ? escapeHTML(studentAttendance.daysPresent) : ""}"${term ? "" : " disabled"}></td>
@@ -2190,7 +2354,7 @@ function setupTeacherSheets() {
             record.studentId === id &&
             record.level === level &&
             record.department === subjectSelect.value &&
-            record.term === term,
+            sameAcademicTerm(record.term, term),
         );
         const savedScores = Object.fromEntries(
           fields
@@ -2277,15 +2441,16 @@ function setupTeacherSheets() {
       }
       if (scoreRowsToInsert.length) {
         for (const row of scoreRowsToInsert) {
-          const { data: existingRecord, error: selectError } = await client
+          const { data: studentRecords, error: selectError } = await client
             .from("scores")
-            .select("record_id")
+            .select("record_id, term")
             .eq("student_id", row.student_id)
             .eq("level", row.level)
-            .eq("subject", row.subject)
-            .eq("term", row.term)
-            .maybeSingle();
+            .eq("subject", row.subject);
           if (selectError) throw selectError;
+          const existingRecord = (studentRecords || []).find((record) =>
+            sameAcademicTerm(record.term, row.term),
+          );
           const values = { ...row };
           delete values.record_id;
           const result = existingRecord
@@ -2367,7 +2532,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     refresh
       .then(() => {
         supabaseDataLoadError = null;
-        showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
+        showSupabaseStatus(supabaseStatusMessage());
         refreshDataViews(
           document.body.dataset.page === "students"
             ? STORAGE_KEYS.students
@@ -2393,7 +2558,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       refreshDataViews();
     }
     supabaseDataLoadError = null;
-    showSupabaseStatus(`Connected to Supabase · ${supabaseStudentsCache.length} students · ${supabaseRecordsCache.length} score records · ${supabaseAttendanceCache.length} attendance records`);
+    showSupabaseStatus(supabaseStatusMessage());
     window.dispatchEvent(new CustomEvent("classmark:data-updated"));
   } catch (error) {
     supabaseDataLoadError = error;
@@ -2423,15 +2588,19 @@ document.addEventListener("DOMContentLoaded", async () => {
       const selectedClass = classFilter.value;
       const requestId = ++rosterRequest;
       reportClassStudents = null;
+      reportClassLoadError = "";
+      reportClassLoading = Boolean(selectedClass);
       renderReports();
       if (!selectedClass) return;
-      document.getElementById("report-card").innerHTML = '<p class="chart-empty">Loading students for this class…</p>';
       try {
         reportClassStudents = await fetchStudentsByClass(selectedClass);
         if (requestId !== rosterRequest || classFilter.value !== selectedClass) return;
       } catch (error) {
+        if (requestId !== rosterRequest) return;
         console.error("Could not load class students for reports.", error);
-        reportClassStudents = [];
+        reportClassLoadError = error.message || "Check the students table and SELECT policy.";
+      } finally {
+        if (requestId === rosterRequest) reportClassLoading = false;
       }
       renderReports();
     });
