@@ -9,6 +9,7 @@ const DASHBOARD_CLASSES = {
   Basic: ["Basic 1", "Basic 2", "Basic 3", "Basic 4", "Basic 5", "Basic 6"],
   JHS: ["JHS 1", "JHS 2", "JHS 3"],
 };
+let dashboardReadDiagnostics = { scores: [], attendance: [] };
 
 function dashboardEscape(value) {
   return String(value ?? "").replace(
@@ -49,16 +50,51 @@ function termYear(term) {
   return String(term || "").match(/\b(20\d{2})\b/)?.[1] || "";
 }
 
-function canonicalClassName(value) {
-  const match = String(value || "")
-    .trim()
-    .match(/^(basic|jhs)\s*([1-6])$/i);
-  if (!match) return String(value || "");
-  const level = match[1].toLocaleLowerCase() === "basic" ? "Basic" : "JHS";
-  const grade = Number(match[2]);
-  return DASHBOARD_CLASSES[level].includes(`${level} ${grade}`)
-    ? `${level} ${grade}`
-    : String(value);
+function dashboardText(value, fallback = "") {
+  if (value === null || value === undefined) return fallback;
+  const text = String(value).trim();
+  return text || fallback;
+}
+
+function canonicalClassName(value, level = "") {
+  const source = dashboardText(value);
+  const normalized = source.toLocaleLowerCase().replace(/\s+/g, " ");
+  const classMatch = normalized.match(/^(basic|class|grade)\s*(\d+|one|two|three|four|five|six)$/);
+  const numericMatch = normalized.match(/^(\d+)$/);
+  const jhsMatch = normalized.match(/^jhs\s*(\d+)$/);
+  const wordGrades = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+  if (classMatch || numericMatch) {
+    const gradeValue = classMatch ? classMatch[2] : numericMatch[1];
+    const grade = Number(gradeValue) || wordGrades[gradeValue];
+    const targetLevel = String(level || "").toLocaleLowerCase() === "jhs" && numericMatch
+      ? "JHS"
+      : "Basic";
+    if (grade >= 1 && grade <= (targetLevel === "Basic" ? 6 : 3))
+      return `${targetLevel} ${grade}`;
+  }
+  if (jhsMatch && Number(jhsMatch[1]) >= 1 && Number(jhsMatch[1]) <= 3)
+    return `JHS ${Number(jhsMatch[1])}`;
+  const basicMatch = normalized.match(/^basic\s*([1-6])$/);
+  if (basicMatch) return `Basic ${Number(basicMatch[1])}`;
+  return source;
+}
+
+function normalizeDashboardTerm(value) {
+  return dashboardText(value, "Term not set")
+    .toLocaleLowerCase()
+    .replace(/\s+/g, "")
+    .replace(/[,.:;_-]/g, "");
+}
+
+function sameDashboardTerm(left, right) {
+  return normalizeDashboardTerm(left) === normalizeDashboardTerm(right);
+}
+
+function dashboardFirst(row, ...keys) {
+  for (const key of keys) {
+    if (row?.[key] !== null && row?.[key] !== undefined) return row[key];
+  }
+  return undefined;
 }
 
 function dashboardStudentLevel(student) {
@@ -101,32 +137,96 @@ async function fetchAllDashboardRows(client, table, columns) {
   }
 }
 
+async function fetchDashboardRowsFromCandidates(client, tables, label) {
+  const rows = [];
+  const sources = [];
+  const warnings = [];
+  for (const table of tables) {
+    const tableRows = [];
+    let failed = null;
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await client
+        .from(table)
+        .select("*")
+        .range(offset, offset + 999);
+      if (error) {
+        failed = error;
+        break;
+      }
+      const page = Array.isArray(data) ? data.filter((row) => row && typeof row === "object") : [];
+      tableRows.push(...page);
+      if (page.length < 1000) break;
+    }
+    if (failed) {
+      warnings.push(`${table}: ${failed.message}`);
+      console.error(`Could not fetch ${label} from ${table}.`, failed);
+      continue;
+    }
+    if (tableRows.length) {
+      sources.push(`${table} (${tableRows.length})`);
+      rows.push(...tableRows.map((row) => ({ ...row, __source_table: table })));
+    }
+  }
+  if (!rows.length && warnings.length === tables.length)
+    throw new Error(`Could not fetch ${label}: ${warnings.join("; ")}`);
+  const seen = new Set();
+  const uniqueRows = rows.filter((row) => {
+    const studentId = dashboardFirst(row, "student_id", "studentId");
+    const subject = dashboardFirst(row, "subject", "subject_name", "department");
+    const term = dashboardFirst(row, "term", "academic_term", "academicTerm");
+    const id = dashboardFirst(row, "record_id", "score_record_id", "score_id", "attendance_id", "id");
+    const identity = studentId && (subject || term)
+      ? `${studentId}\u0000${dashboardFirst(row, "level")}\u0000${subject || ""}\u0000${normalizeDashboardTerm(term)}`
+      : id !== undefined
+        ? `${row.__source_table}\u0000${id}`
+        : JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key]) => key !== "__source_table")));
+    if (seen.has(identity)) return false;
+    seen.add(identity);
+    return true;
+  });
+  if (!uniqueRows.length) {
+    warnings.push(`No rows returned from ${tables.join(" or ")}; verify the table name and SELECT policy.`);
+    console.warn(`${label} query returned no rows.`, warnings);
+  }
+  return { rows: uniqueRows, sources, warnings };
+}
+
 async function refreshDashboardData() {
   try {
     const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
     const client = window.supabase || createClient(DASHBOARD_SUPABASE_URL, DASHBOARD_SUPABASE_KEY);
-    const [studentRows, scoreRows, attendanceRows, subjectRows, profileRows] = await Promise.all([
+    const [studentRows, scoreRead, attendanceRead, subjectRows, profileRows] = await Promise.all([
       fetchAllDashboardRows(client, "students", "student_id, student_name, level, class_name, gender"),
-      fetchAllDashboardRows(client, "scores", "*"),
-      fetchAllDashboardRows(client, "attendance", "student_id, student_name, class_name, level, term, days_present, updated_at"),
+      fetchDashboardRowsFromCandidates(client, ["scores", "score_records"], "score records"),
+      fetchDashboardRowsFromCandidates(client, ["attendance", "attendance_records"], "attendance records"),
       fetchAllDashboardRows(client, "subjects", "level, subject_name"),
       fetchAllDashboardRows(client, "teacher_profiles", "profile_id, teacher_name"),
     ]);
+    const scoreRows = scoreRead.rows;
+    const attendanceRows = attendanceRead.rows;
+    dashboardReadDiagnostics = { scores: scoreRead, attendance: attendanceRead };
     const savedStudents = studentRows.map((student) => ({
-      id: student.student_id, name: student.student_name, level: student.level,
-      className: student.class_name, gender: student.gender,
+      id: dashboardText(student.student_id), name: dashboardText(student.student_name, "Unnamed student"), level: dashboardText(student.level),
+      className: canonicalClassName(student.class_name, student.level), gender: student.gender,
     }));
     const records = scoreRows.map((record) => ({
-      studentId: record.student_id, studentName: record.student_name,
-      className: record.class_name, level: record.level, term: record.term,
-      exam: record.exam, test1: record.test1, test2: record.test2,
-      groupWork: record.group_work, projectWork: record.project_work,
-      department: record.subject,
+      studentId: dashboardText(dashboardFirst(record, "student_id", "studentId")),
+      studentName: dashboardText(dashboardFirst(record, "student_name", "studentName"), "Unnamed student"),
+      className: canonicalClassName(dashboardFirst(record, "class_name", "className", "class"), record.level) || "Class not set",
+      level: dashboardText(record.level), term: dashboardText(dashboardFirst(record, "term", "academic_term", "academicTerm"), "Term not set"),
+      exam: dashboardFirst(record, "exam", "exam_score", "examination"),
+      test1: dashboardFirst(record, "test1", "test_1", "test1_score", "test_1_score"),
+      test2: dashboardFirst(record, "test2", "test_2", "test2_score", "test_2_score"),
+      groupWork: dashboardFirst(record, "group_work", "groupWork", "group_work_score"),
+      projectWork: dashboardFirst(record, "project_work", "projectWork", "project_work_score"),
+      department: dashboardText(dashboardFirst(record, "subject", "subject_name", "department")),
     }));
     const attendance = attendanceRows.map((item) => ({
-      studentId: item.student_id, studentName: item.student_name,
-      className: item.class_name, level: item.level, term: item.term,
-      daysPresent: item.days_present,
+      studentId: dashboardText(dashboardFirst(item, "student_id", "studentId")),
+      studentName: dashboardText(dashboardFirst(item, "student_name", "studentName"), "Unnamed student"),
+      className: canonicalClassName(dashboardFirst(item, "class_name", "className", "class"), item.level) || "Class not set",
+      level: dashboardText(item.level), term: dashboardText(dashboardFirst(item, "term", "academic_term", "academicTerm"), "Term not set"),
+      daysPresent: dashboardFirst(item, "days_present", "daysPresent", "attendance_days", "total_days_present"),
     }));
     const rosterById = new Map();
 
@@ -151,12 +251,20 @@ async function refreshDashboardData() {
       gender: entry.gender,
     });
   }
+  for (const entry of [...records, ...attendance]) {
+    const student = rosterById.get(String(entry.studentId));
+    if (!student) continue;
+    if (!entry.studentName || entry.studentName === "Unnamed student") entry.studentName = student.name;
+    if ((!student.className || student.className === "Class not set") && entry.className && entry.className !== "Class not set")
+      student.className = canonicalClassName(entry.className, entry.level);
+    if (!student.level && entry.level) student.level = entry.level;
+    if (!entry.className || entry.className === "Class not set") entry.className = student.className || "Class not set";
+    if (!entry.level) entry.level = student.level;
+  }
   const students = [...rosterById.values()].map((student) => ({
     id: String(student.id),
     name: String(student.name || "Unnamed student"),
-    className: canonicalClassName(
-      student.className || student.level || "Class not set",
-    ),
+    className: canonicalClassName(student.className, student.level) || "Class not set",
     level: String(student.level || ""),
     gender: canonicalGender(student.gender),
     records: records.filter(
@@ -166,16 +274,18 @@ async function refreshDashboardData() {
       (item) => item && String(item.studentId) === String(student.id),
     ),
   }));
-  const terms = [
-    ...new Set(
-      [
-        ...records.map((record) => record?.term),
-        ...attendance.map((item) => item?.term),
-      ]
-        .filter(Boolean)
-        .map(String),
-    ),
-  ].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const termsByKey = new Map();
+  for (const value of [
+    ...records.map((record) => record?.term),
+    ...attendance.map((item) => item?.term),
+  ]) {
+    const term = dashboardText(value, "Term not set");
+    const key = normalizeDashboardTerm(term);
+    if (!termsByKey.has(key)) termsByKey.set(key, term);
+  }
+  const terms = [...termsByKey.values()].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
+  );
   const years = [...new Set(terms.map(termYear).filter(Boolean))].sort();
     dashboardData = {
       students,
@@ -219,7 +329,7 @@ function filteredEntries(entries) {
   const selectedYear = document.getElementById("filter-year").value;
   return entries.filter(
     (entry) =>
-      (!selectedTerm || String(entry.term || "") === selectedTerm) &&
+      (!selectedTerm || sameDashboardTerm(entry.term, selectedTerm)) &&
       (!selectedYear || termYear(entry.term) === selectedYear),
   );
 }
@@ -246,9 +356,11 @@ function getFilteredStudents(data = loadDashboardData()) {
       );
       const subjectScores = new Map();
       studentRecords.forEach((record) => {
-        if (!validDashboardScore(record.exam) || !record.department) return;
+        if (!validDashboardScore(record.exam)) return;
         const subject = String(
-          record.department === "English"
+          !record.department
+            ? "Unspecified subject"
+            : record.department === "English"
             ? "English Language"
             : record.department,
         );
@@ -264,6 +376,9 @@ function getFilteredStudents(data = loadDashboardData()) {
         .filter(
           (item) =>
             String(item.studentId) === student.id &&
+            item.daysPresent !== null &&
+            item.daysPresent !== undefined &&
+            item.daysPresent !== "" &&
             Number.isFinite(Number(item.daysPresent)) &&
             Number(item.daysPresent) >= 0,
         )
@@ -295,7 +410,17 @@ function renderPopulationChart(students) {
       (classCounts.get(student.className) || 0) + 1,
     ),
   );
-  const classes = [...classCounts];
+  const classOrder = [...DASHBOARD_CLASSES.Basic, ...DASHBOARD_CLASSES.JHS];
+  const classes = [...classCounts].sort((a, b) => {
+    const left = classOrder.indexOf(canonicalClassName(a[0]));
+    const right = classOrder.indexOf(canonicalClassName(b[0]));
+    if (left >= 0 || right >= 0) {
+      if (left < 0) return 1;
+      if (right < 0) return -1;
+      if (left !== right) return left - right;
+    }
+    return a[0].localeCompare(b[0], undefined, { numeric: true, sensitivity: "base" });
+  });
   const total = students.length;
   const circumference = 276.46;
   let offset = 0;
@@ -502,7 +627,7 @@ function renderSubjectAverages(students) {
 function renderStudentCards(students, expanded = false) {
   const grade = document.getElementById("student-grade-filter").value;
   const visible = students.filter(
-    (student) => !grade || student.className === grade,
+    (student) => !grade || canonicalClassName(student.className, student.level) === canonicalClassName(grade),
   );
   const shown = expanded ? visible : visible.slice(0, 6);
   const target = document.getElementById("student-grid");
@@ -733,8 +858,16 @@ function renderAnalyticsDashboard() {
     hour: "numeric",
     minute: "2-digit",
   }).format(new Date());
+  const readNotes = Object.entries(dashboardReadDiagnostics)
+    .flatMap(([label, result]) => [
+      result.sources?.length
+        ? `${label} from ${result.sources.map((source) => source.split(" ")[0]).join(", ")}`
+        : "",
+      ...(result.warnings || []),
+    ])
+    .filter(Boolean);
   document.getElementById("dashboard-updated").textContent =
-    `Loaded ${data.students.length} students, ${data.records.length} scores, ${data.attendance.length} attendance entries, and ${data.subjects.length} subjects from Supabase · Refreshed ${lastUpdated}`;
+    `Loaded ${data.students.length} students, ${data.records.length} scores, ${data.attendance.length} attendance entries, and ${data.subjects.length} subjects from Supabase · Refreshed ${lastUpdated}${readNotes.length ? ` · ${readNotes.join(" · ")}` : ""}`;
 }
 
 document.addEventListener("DOMContentLoaded", () => {

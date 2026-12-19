@@ -153,9 +153,13 @@ function normalizeClassLabel(value, level = "") {
   const normalized = source.toLocaleLowerCase().replace(/\s+/g, " ").trim();
   const gradeWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
   const match = normalized.match(/^(basic|class)\s*(\d+|one|two|three|four|five|six)$/);
-  if (match) {
-    const grade = Number(match[2]) || gradeWords[match[2]];
-    if (grade >= 1 && grade <= 6) return `Basic ${grade}`;
+  const numericMatch = normalized.match(/^(\d+)$/);
+  if (match || numericMatch) {
+    const gradeValue = match ? match[2] : numericMatch[1];
+    const grade = Number(gradeValue) || gradeWords[gradeValue];
+    const targetLevel = !match && String(level).toLocaleLowerCase() === "jhs" ? "JHS" : "Basic";
+    const maxGrade = targetLevel === "Basic" ? 6 : 3;
+    if (grade >= 1 && grade <= maxGrade) return `${targetLevel} ${grade}`;
   }
   const jhsMatch = normalized.match(/^jhs\s*(\d+)$/);
   if (jhsMatch && Number(jhsMatch[1]) >= 1 && Number(jhsMatch[1]) <= 3)
@@ -213,7 +217,7 @@ async function fetchCompatibleRows(client, tables, label) {
     }
     if (tableError) {
       warnings.push(`${table}: ${tableError.message}`);
-      console.warn(`Could not read ${label} from ${table}.`, tableError);
+      console.error(`Could not read ${label} from ${table}.`, tableError);
       continue;
     }
     if (rows.length) {
@@ -222,17 +226,16 @@ async function fetchCompatibleRows(client, tables, label) {
     }
   }
   const identity = (row) => {
-    const explicitId = firstPresent(row, "record_id", "score_record_id", "score_id", "attendance_record_id", "attendance_id");
-    if (explicitId !== undefined && explicitId !== "") return `id:${explicitId}`;
     const studentId = firstPresent(row, "student_id", "studentId");
     const term = firstPresent(row, "term", "academic_term", "academicTerm");
     const subject = firstPresent(row, "subject", "subject_name", "department");
-    const parts = [studentId, firstPresent(row, "level"), subject, term]
+    const id = firstPresent(row, "record_id", "score_record_id", "score_id", "attendance_record_id", "attendance_id", "id");
+    const parts = [studentId, subject, term]
       .map((value) => safeText(value).toLocaleLowerCase());
-    return studentId && (subject || term)
+    return studentId && (subject || label.includes("attendance") && term)
       ? parts.join("\u0000")
-      : firstPresent(row, "id") !== undefined
-        ? `${row.__source_table}:id:${row.id}`
+      : id !== undefined
+        ? `${row.__source_table}:id:${id}`
         : `row:${JSON.stringify(Object.fromEntries(Object.entries(row).filter(([key]) => key !== "__source_table")))}`;
   };
   const uniqueRows = new Map();
