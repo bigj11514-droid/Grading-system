@@ -1,14 +1,10 @@
 // Share one Supabase Auth and database client across the plain browser scripts.
 let supabase = null;
-let supabaseInitialization;
-
-async function initializeSupabaseClient() {
-  const clientModule = await import("./supabase-client.js");
-  supabase = clientModule.supabase;
-  window.supabase = supabase;
-}
-
-supabaseInitialization = initializeSupabaseClient();
+const supabaseInitialization = import("./supabase-client.js").then(({ supabase: client }) => {
+  supabase = client;
+  window.supabase = client;
+  return client;
+});
 supabaseInitialization.catch((error) => {
   console.error("Could not initialize Supabase.", error);
 });
