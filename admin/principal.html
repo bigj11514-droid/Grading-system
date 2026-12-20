@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Principal Dashboard | Jasper Elite School</title>
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="stylesheet" href="../styles.css">
+  <script type="module" src="principal.js"></script>
+</head>
+<body data-page="principal">
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="principal.html"><span class="brand-mark">J<span>.</span></span><span class="brand-name">Jasper Elite School<small>PRINCIPAL WORKSPACE</small></span></a>
+      <nav class="side-nav" aria-label="Main navigation"><a class="nav-link active" href="principal.html" aria-current="page"><span>▦</span><span>Overview</span></a><a class="nav-link" href="students.html"><span>♙</span><span>Students</span></a><a class="nav-link" href="../teachers/class-lists.html"><span>▤</span><span>Marking</span></a><a class="nav-link" href="../reports.html"><span>▥</span><span>Reports</span></a></nav>
+      <div class="sidebar-footer"><div class="teacher-avatar" id="principal-avatar">P</div><div><strong id="principal-name">Principal</strong><small>School administrator</small></div><button class="button button-secondary" id="sign-out" type="button">Sign out</button></div>
+    </aside>
+    <main class="main-content">
+      <header class="page-header"><div><p class="eyebrow">SCHOOL ADMINISTRATION</p><h1>Principal overview</h1><p class="page-subtitle">Manage teacher assignments and review pass and fail counts across the school.</p></div></header>
+      <p class="form-message" id="principal-status" role="status" aria-live="polite">Checking your Principal account…</p>
+      <section class="panel form-panel" id="teacher-admin" hidden>
+        <div class="panel-heading"><div><h2>Invite and assign a teacher</h2><p class="panel-subtitle">Save a teacher invitation and assignment. The teacher then activates their login with this email.</p></div></div>
+        <form id="teacher-form" class="student-form">
+          <label class="field">Teacher name<input name="displayName" maxlength="100" required></label>
+          <label class="field">Teacher email address<input name="email" type="email" autocomplete="off" required></label>
+          <label class="field">Teacher role<select name="role" id="teacher-role" required><option value="classTeacher">Class teacher</option><option value="subjectTeacher">Subject teacher</option></select></label>
+          <label class="field" id="class-assignment">Assigned class<select name="className" id="teacher-class" required></select></label>
+          <label class="field" id="subject-assignment" hidden>Assigned subject<select name="subject" id="teacher-subject"></select></label>
+          <label class="field" id="classes-assignment" hidden>Assigned classes<select name="classes" id="teacher-classes" multiple size="5"></select><small>Use Ctrl (Windows) or Command (Mac) to select more than one class.</small></label>
+          <button class="button button-primary" type="submit">Save teacher invitation</button>
+        </form>
+        <p class="form-message" id="teacher-message" role="status" aria-live="polite"></p>
+      </section>
+      <section class="panel" id="analytics-panel" hidden>
+        <div class="panel-heading"><div><h2>Passing and failing by class</h2><p class="panel-subtitle">Students are classified by their average exam mark across saved subjects. Pass is 25/50 or higher.</p></div><button class="button button-secondary" id="refresh-analytics" type="button">Refresh</button></div>
+        <div id="pass-fail-summary"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

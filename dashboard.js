@@ -1,5 +1,3 @@
-const DASHBOARD_SUPABASE_URL = "https://gwjibeptggbyeganpfsg.supabase.co";
-const DASHBOARD_SUPABASE_KEY = "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or";
 let dashboardData = {
   students: [], records: [], attendance: [], subjects: [], teacherName: "", terms: [], years: [],
 };
@@ -194,23 +192,31 @@ async function fetchDashboardRowsFromCandidates(client, tables, label) {
 
 async function refreshDashboardData() {
   try {
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
-    const client = window.supabase || createClient(DASHBOARD_SUPABASE_URL, DASHBOARD_SUPABASE_KEY);
-    const [studentRows, scoreRead, attendanceRead, subjectRows, profileRows] = await Promise.all([
+    const { getSchoolProfile } = await import("./school-auth.js");
+    const schoolProfile = await getSchoolProfile();
+    if (!schoolProfile) {
+      location.replace("login.html");
+      return;
+    }
+    if (["principal", "administrator"].includes(schoolProfile.role)) {
+      location.replace("admin/principal.html");
+      return;
+    }
+    const { supabase: client } = await import("./supabase-client.js");
+    const [studentRows, scoreRead, attendanceRead, subjectRows] = await Promise.all([
       fetchAllDashboardRows(client, "students", "student_id, student_name, level, class_name, gender"),
       fetchDashboardRowsFromCandidates(client, ["scores"], "score records"),
       fetchDashboardRowsFromCandidates(client, ["attendance"], "attendance records"),
       fetchAllDashboardRows(client, "subjects", "level, subject_name"),
-      fetchAllDashboardRows(client, "teacher_profiles", "profile_id, teacher_name"),
     ]);
     const scoreRows = scoreRead.rows;
     const attendanceRows = attendanceRead.rows;
     dashboardReadDiagnostics = { scores: scoreRead, attendance: attendanceRead };
-    const savedStudents = studentRows.map((student) => ({
+    let savedStudents = studentRows.map((student) => ({
       id: dashboardText(student.student_id), name: dashboardText(student.student_name, "Unnamed student"), level: dashboardText(student.level),
       className: canonicalClassName(student.class_name, student.level), gender: student.gender,
     }));
-    const records = scoreRows.map((record) => ({
+    let records = scoreRows.map((record) => ({
       studentId: dashboardText(dashboardFirst(record, "student_id", "studentId")),
       studentName: dashboardText(dashboardFirst(record, "student_name", "studentName"), "Unnamed student"),
       className: canonicalClassName(dashboardFirst(record, "class_name", "className", "class"), record.level) || "Class not set",
@@ -222,13 +228,25 @@ async function refreshDashboardData() {
       projectWork: dashboardFirst(record, "project_work", "projectWork", "project_work_score"),
       department: dashboardText(dashboardFirst(record, "subject", "subject_name", "department")),
     }));
-    const attendance = attendanceRows.map((item) => ({
+    let attendance = attendanceRows.map((item) => ({
       studentId: dashboardText(dashboardFirst(item, "student_id", "studentId")),
       studentName: dashboardText(dashboardFirst(item, "student_name", "studentName"), "Unnamed student"),
       className: canonicalClassName(dashboardFirst(item, "class_name", "className", "class"), item.level) || "Class not set",
       level: dashboardText(item.level), term: dashboardText(dashboardFirst(item, "term", "academic_term", "academicTerm"), "Term not set"),
       daysPresent: dashboardFirst(item, "days_present", "daysPresent", "attendance_days", "total_days_present"),
     }));
+    if (schoolProfile) {
+      const assignedClasses = schoolProfile.role === "classTeacher"
+        ? [schoolProfile.className]
+        : schoolProfile.classes || [];
+      const allowedClasses = new Set(assignedClasses.map((name) => canonicalClassName(name)));
+      savedStudents = savedStudents.filter((student) => allowedClasses.has(student.className));
+      const allowedStudentIds = new Set(savedStudents.map((student) => String(student.id)));
+      records = records.filter((record) => allowedStudentIds.has(String(record.studentId)) && (schoolProfile.role !== "subjectTeacher" || record.department === schoolProfile.subject));
+      attendance = schoolProfile.role === "subjectTeacher"
+        ? []
+        : attendance.filter((item) => allowedStudentIds.has(String(item.studentId)));
+    }
     const rosterById = new Map();
 
   if (savedStudents) {
@@ -293,7 +311,7 @@ async function refreshDashboardData() {
       records,
       attendance,
       subjects: subjectRows,
-      teacherName: profileRows.find((profile) => profile.profile_id === "default")?.teacher_name || "",
+      teacherName: schoolProfile.displayName || "",
       terms,
       years,
     };

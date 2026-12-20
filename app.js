@@ -1,16 +1,10 @@
-// This site currently uses plain browser scripts without an npm bundler.
-// Load Supabase as an ES module only after real project credentials are added,
-// so the existing app continues to run with these placeholders in place.
-const SUPABASE_URL = "https://gwjibeptggbyeganpfsg.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_3M3wFSJ5ItbiIbVeoj3Jfw_ocfiJ3Or";
+// Share one Supabase Auth and database client across the plain browser scripts.
 let supabase = null;
 let supabaseInitialization;
 
 async function initializeSupabaseClient() {
-  const { createClient } = await import(
-    "https://esm.sh/@supabase/supabase-js@2"
-  );
-  supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  const clientModule = await import("./supabase-client.js");
+  supabase = clientModule.supabase;
   window.supabase = supabase;
 }
 
@@ -24,7 +18,6 @@ const STORAGE_KEYS = {
   records: "classmark.records",
   students: "classmark.students",
   attendance: "classmark.attendance",
-  teacherName: "classmark.teacherName",
 };
 const DATA_STORAGE_KEYS = Object.values(STORAGE_KEYS);
 const DATA_REFRESHERS = new Set();
@@ -115,7 +108,6 @@ const GES_ASSESSMENT_WEIGHTS = { classActivities: 50, exam: 50 };
 let supabaseRecordsCache = [];
 let supabaseSubjectRows = [];
 let supabaseSubjectsLoaded = false;
-let supabaseTeacherName = "";
 let supabaseDataLoadError = null;
 let supabaseStudentsCache = [];
 let supabaseAttendanceCache = [];
@@ -354,18 +346,13 @@ async function loadSupabaseSchoolData() {
   const client = supabase || (await supabaseInitialization);
   if (!client) throw new Error("Supabase is not initialized.");
 
-  let [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
+  let [scoreResult, subjectResult, studentResult, attendanceResult] = await Promise.all([
     fetchCompatibleRows(client, ["scores"], "score records"),
     client.from("subjects").select("level, subject_name"),
-    client
-      .from("teacher_profiles")
-      .select("teacher_name")
-      .eq("profile_id", "default")
-      .limit(1),
     client.from("students").select("student_id, student_name, level, class_name, gender"),
     fetchCompatibleRows(client, ["attendance"], "attendance records"),
   ]);
-  for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
+  for (const result of [scoreResult, subjectResult, studentResult, attendanceResult]) {
     if (result.error) throw result.error;
   }
 
@@ -395,7 +382,6 @@ async function loadSupabaseSchoolData() {
   const subjectsToMigrate = legacyDepartmentRows.filter(
     (row) => !existingSubjects.has(`${row.level}\u0000${row.subject_name}`),
   );
-  const legacyTeacherName = readStorage(STORAGE_KEYS.teacherName, "");
   const legacyStudents = readStorage(STORAGE_KEYS.students, []);
   const legacyAttendance = readStorage(STORAGE_KEYS.attendance, []);
   const studentsToMigrate = (Array.isArray(legacyStudents) ? legacyStudents : [])
@@ -453,22 +439,6 @@ async function loadSupabaseSchoolData() {
       if (error) throw error;
     }
   }
-  if (legacyTeacherName) {
-    const { data: existingProfile, error: selectError } = await client
-      .from("teacher_profiles")
-      .select("profile_id")
-      .eq("profile_id", "default")
-      .maybeSingle();
-    if (selectError) throw selectError;
-    if (!existingProfile) {
-      const { error } = await client.from("teacher_profiles").insert({
-        profile_id: "default",
-        teacher_name: legacyTeacherName,
-        updated_at: new Date().toISOString(),
-      });
-      if (error) throw error;
-    }
-  }
   if (studentsToMigrate.length) {
     for (const student of studentsToMigrate) {
       const { data: existingStudent, error: selectError } = await client
@@ -492,24 +462,17 @@ async function loadSupabaseSchoolData() {
     localStorage.removeItem(STORAGE_KEYS.records);
   if (legacyDepartments !== null)
     localStorage.removeItem(STORAGE_KEYS.departments);
-  if (localStorage.getItem(STORAGE_KEYS.teacherName) !== null)
-    localStorage.removeItem(STORAGE_KEYS.teacherName);
   if (Array.isArray(legacyStudents)) localStorage.removeItem(STORAGE_KEYS.students);
   if (Array.isArray(legacyAttendance)) localStorage.removeItem(STORAGE_KEYS.attendance);
 
-  if (recordsToMigrate.length || subjectsToMigrate.length || legacyTeacherName || studentsToMigrate.length || attendanceToMigrate.length) {
-    [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
+  if (recordsToMigrate.length || subjectsToMigrate.length || studentsToMigrate.length || attendanceToMigrate.length) {
+    [scoreResult, subjectResult, studentResult, attendanceResult] = await Promise.all([
       fetchCompatibleRows(client, ["scores"], "score records"),
       client.from("subjects").select("level, subject_name"),
-      client
-        .from("teacher_profiles")
-        .select("teacher_name")
-        .eq("profile_id", "default")
-        .limit(1),
       client.from("students").select("student_id, student_name, level, class_name, gender"),
       fetchCompatibleRows(client, ["attendance"], "attendance records"),
     ]);
-    for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
+    for (const result of [scoreResult, subjectResult, studentResult, attendanceResult]) {
       if (result.error) throw result.error;
     }
   }
@@ -517,7 +480,6 @@ async function loadSupabaseSchoolData() {
   supabaseRecordsCache = (scoreResult.data || []).map(scoreFromSupabase);
   supabaseSubjectRows = subjectResult.data || [];
   supabaseSubjectsLoaded = true;
-  supabaseTeacherName = profileResult.data?.[0]?.teacher_name || "";
   supabaseStudentsCache = (Array.isArray(studentResult.data) ? studentResult.data : [])
     .filter((row) => row && typeof row === "object")
     .map(studentFromSupabase)
@@ -542,20 +504,18 @@ async function loadSupabaseSchoolData() {
 async function loadSupabaseTeacherSheetData() {
   const client = supabase || (await supabaseInitialization);
   if (!client) throw new Error("Supabase is not initialized.");
-  const [scoreResult, subjectResult, profileResult, studentResult, attendanceResult] = await Promise.all([
+  const [scoreResult, subjectResult, studentResult, attendanceResult] = await Promise.all([
     fetchCompatibleRows(client, ["scores"], "score records"),
     client.from("subjects").select("level, subject_name"),
-    client.from("teacher_profiles").select("teacher_name").eq("profile_id", "default").limit(1),
     client.from("students").select("student_id, student_name, level, class_name, gender"),
     fetchCompatibleRows(client, ["attendance"], "attendance records"),
   ]);
-  for (const result of [scoreResult, subjectResult, profileResult, studentResult, attendanceResult]) {
+  for (const result of [scoreResult, subjectResult, studentResult, attendanceResult]) {
     if (result.error) throw result.error;
   }
   supabaseRecordsCache = (scoreResult.data || []).map(scoreFromSupabase);
   supabaseSubjectRows = subjectResult.data || [];
   supabaseSubjectsLoaded = supabaseSubjectRows.length > 0;
-  supabaseTeacherName = profileResult.data?.[0]?.teacher_name || "";
   supabaseStudentsCache = (Array.isArray(studentResult.data) ? studentResult.data : [])
     .filter((row) => row && typeof row === "object")
     .map(studentFromSupabase)
@@ -853,6 +813,16 @@ function renderSidebar() {
     },
     { page: "login", href: `${root}login.html`, icon: "↪", label: "Sign in" },
   ];
+  const role = window.schoolUserProfile?.role;
+  if (["principal", "administrator"].includes(role)) {
+    links.unshift({ page: "principal", href: `${root}admin/principal.html`, icon: "▦", label: "Principal" });
+  }
+  if (role && !["principal", "administrator"].includes(role)) {
+    const hiddenPages = new Set(["students", "departments"]);
+    for (let index = links.length - 1; index >= 0; index -= 1) {
+      if (hiddenPages.has(links[index].page)) links.splice(index, 1);
+    }
+  }
   document.getElementById("sidebar").innerHTML = `
     <a class="brand" href="${root}index.html" target="_self" aria-label="Jasper Elite School dashboard">
       <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
@@ -871,93 +841,58 @@ function renderSidebar() {
     </nav>
     <div class="sidebar-footer">
       <div class="teacher-avatar" aria-hidden="true">JS</div>
-      <div><strong>School workspace</strong><small>Academic management</small></div>
+      <div><strong>${escapeHTML(window.schoolUserProfile?.displayName || "School workspace")}</strong><small>${window.schoolUserProfile ? escapeHTML(window.schoolUserProfile.role === "subjectTeacher" ? `${window.schoolUserProfile.subject} teacher` : "Class teacher") : "Academic management"}</small></div>
+      ${window.schoolUserProfile ? '<button class="button button-secondary" id="school-sign-out" type="button">Sign out</button>' : ""}
     </div>`;
+  document.getElementById("school-sign-out")?.addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    location.replace(`${root}login.html`);
+  });
 }
 
-function setupTeacherProfile() {
-  const pageHeader = document.querySelector(".page-header");
-  if (!pageHeader) return;
+async function initializeSchoolRoleAccess() {
+  const page = document.body.dataset.page;
+  if (page === "login" || page === "principal") return true;
+  const authService = await import("./school-auth.js");
+  await supabaseInitialization;
+  const profile = await authService.getSchoolProfile();
+  const root = page === "students" ? "../" : "";
+  if (!profile) {
+    location.replace(`${root}login.html`);
+    return false;
+  }
+  if (["principal", "administrator"].includes(profile.role)) {
+    location.replace(`${root}admin/principal.html`);
+    return false;
+  }
+  const allowedPages = new Set(["overview", "teacher-sheets", "records", "review", "reports"]);
+  if (!allowedPages.has(page)) {
+    location.replace(`${root}teachers/class-lists.html`);
+    return false;
+  }
+  window.schoolUserProfile = profile;
+  return true;
+}
 
-  pageHeader.insertAdjacentHTML(
-    "beforebegin",
-    `
-    <div class="profile-bar">
-      <button class="profile-button" id="profile-button" type="button" aria-label="Edit teacher profile">
-        <span class="profile-icon" aria-hidden="true">♙</span>
-        <span id="profile-name"></span>
-      </button>
-    </div>
-    <dialog class="profile-dialog" id="profile-dialog">
-      <form id="profile-form">
-        <h2>Teacher profile</h2>
-        <p class="panel-subtitle">Your name is saved to the school database.</p>
-        <label class="field">Teacher name<input id="teacher-name-input" maxlength="80" autocomplete="name" required></label>
-        <p class="form-message error" id="profile-message" role="status"></p>
-        <div class="form-actions">
-          <button class="button button-secondary" id="profile-cancel" type="button">Cancel</button>
-          <button class="button button-primary" type="submit">Save name</button>
-        </div>
-      </form>
-    </dialog>`,
-  );
-
-  const dialog = document.getElementById("profile-dialog");
-  const input = document.getElementById("teacher-name-input");
-  const updateName = () => {
-    document.getElementById("profile-name").textContent =
-      supabaseTeacherName || "Set your name";
-  };
-  updateName();
-  document.getElementById("profile-button").addEventListener("click", () => {
-    input.value = supabaseTeacherName;
-    document.getElementById("profile-message").textContent = "";
-    dialog.showModal();
-    input.focus();
+function applySchoolRoleScope() {
+  const profile = window.schoolUserProfile;
+  if (!profile) return;
+  const assignedClasses = profile.role === "classTeacher"
+    ? [profile.className]
+    : Array.isArray(profile.classes) ? profile.classes : [];
+  const classSet = new Set(assignedClasses.map((name) => normalizeClassLabel(name)));
+  supabaseStudentsCache = supabaseStudentsCache.filter((student) => classSet.has(normalizeClassLabel(student.className)));
+  const studentIds = new Set(supabaseStudentsCache.map((student) => String(student.id)));
+  supabaseRecordsCache = supabaseRecordsCache.filter((record) => {
+    const inClass = classSet.has(normalizeClassLabel(record.className)) || studentIds.has(String(record.studentId));
+    return inClass && (profile.role !== "subjectTeacher" || record.department === profile.subject);
   });
-  document
-    .getElementById("profile-cancel")
-    .addEventListener("click", () => dialog.close());
-  document
-    .getElementById("profile-form")
-    .addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const name = input.value.trim();
-      if (!name) {
-        document.getElementById("profile-message").textContent =
-          "Enter your name before saving.";
-        return;
-      }
-      const profileMessage = document.getElementById("profile-message");
-      try {
-        const client = supabase || (await supabaseInitialization);
-        if (!client) throw new Error("Supabase is not initialized.");
-        const { data: existingProfile, error: selectError } = await client
-          .from("teacher_profiles")
-          .select("profile_id")
-          .eq("profile_id", "default")
-          .maybeSingle();
-        if (selectError) throw selectError;
-        const profile = {
-          profile_id: "default",
-          teacher_name: name,
-          updated_at: new Date().toISOString(),
-        };
-        const result = existingProfile
-          ? await client.from("teacher_profiles").update({
-              teacher_name: profile.teacher_name,
-              updated_at: profile.updated_at,
-            }).eq("profile_id", "default")
-          : await client.from("teacher_profiles").insert(profile);
-        if (result.error) throw result.error;
-        supabaseTeacherName = name;
-        updateName();
-        dialog.close();
-      } catch (error) {
-        console.error("Could not save the teacher profile to Supabase.", error);
-        profileMessage.textContent = `Could not save your name to Supabase: ${error.message || "check the teacher_profiles table and permissions."}`;
-      }
-    });
+  supabaseAttendanceCache = profile.role === "subjectTeacher"
+    ? []
+    : supabaseAttendanceCache.filter((item) => classSet.has(normalizeClassLabel(item.className)) || studentIds.has(String(item.studentId)));
+  supabaseSubjectRows = profile.role === "subjectTeacher"
+    ? supabaseSubjectRows.filter((row) => row.subject_name === profile.subject)
+    : supabaseSubjectRows;
 }
 
 function updateDepartmentSelects() {
@@ -2170,7 +2105,11 @@ function setupTeacherSheets() {
   termInput.value = requested.get("term") || "";
   const updateChoices = () => {
     const level = levelSelect.value;
-    const classes = CLASSES_BY_LEVEL[level] || [];
+    const roleProfile = window.schoolUserProfile;
+    const assignedClasses = roleProfile?.role === "classTeacher"
+      ? [roleProfile.className]
+      : roleProfile?.role === "subjectTeacher" ? roleProfile.classes || [] : null;
+    const classes = (CLASSES_BY_LEVEL[level] || []).filter((name) => !assignedClasses || assignedClasses.some((assigned) => normalizeClassLabel(assigned) === normalizeClassLabel(name)));
     const subjects = getSubjects()[level] || [];
     const selectedClass = classSelect.value;
     const selectedSubject = subjectSelect.value;
@@ -2249,6 +2188,13 @@ function setupTeacherSheets() {
           "Choose a class",
           "Select a class to load its printable student list.",
         );
+    if (window.schoolUserProfile?.role === "subjectTeacher") {
+      table.querySelectorAll("input[data-attendance]").forEach((input) => {
+        input.disabled = true;
+        input.value = "";
+        input.title = "Attendance entry is assigned to the class teacher.";
+      });
+    }
     updateScoreValidity();
   }
   registerDataRefresher(() => {
@@ -2293,6 +2239,27 @@ function setupTeacherSheets() {
     const hasScores = inputs.some((input) => input.value !== "");
     const hasAttendance = attendanceInputs.some((input) => input.value !== "");
     const message = document.getElementById("sheet-message");
+    const roleProfile = window.schoolUserProfile;
+    if (roleProfile) {
+      const allowedClasses = roleProfile.role === "classTeacher"
+        ? [roleProfile.className]
+        : roleProfile.classes || [];
+      if (!allowedClasses.some((name) => normalizeClassLabel(name) === normalizeClassLabel(classSelect.value))) {
+        message.textContent = "This class is outside your assigned teaching scope.";
+        message.className = "form-message error";
+        return;
+      }
+      if (roleProfile.role === "subjectTeacher" && hasScores && subjectSelect.value !== roleProfile.subject) {
+        message.textContent = "This subject is outside your assigned teaching scope.";
+        message.className = "form-message error";
+        return;
+      }
+    }
+    if (window.schoolUserProfile?.role === "subjectTeacher" && hasAttendance) {
+      message.textContent = "Subject teachers can save marks only for their assigned subject and classes.";
+      message.className = "form-message error";
+      return;
+    }
     if (!hasScores && !hasAttendance) {
       message.textContent =
         "Enter attendance days or assessment scores before saving.";
@@ -2522,6 +2489,15 @@ function setupTeacherSheets() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    const accessAllowed = await initializeSchoolRoleAccess();
+    if (!accessAllowed) return;
+  } catch (error) {
+    console.error("Could not verify the signed-in school role.", error);
+    showSupabaseStatus("Could not verify your school account. Please sign in again.", true);
+    return;
+  }
+  if (document.body.dataset.page === "login") return;
   if (document.getElementById("sidebar")) renderSidebar();
   setupStudents();
   window.addEventListener("storage", (event) => refreshDataViews(event.key));
@@ -2531,9 +2507,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       ? loadSupabaseStudents()
       : document.body.dataset.page === "teacher-sheets"
         ? loadSupabaseTeacherSheetData()
+        : window.schoolUserProfile
+          ? loadSupabaseTeacherSheetData()
         : loadSupabaseSchoolData();
     refresh
       .then(() => {
+        applySchoolRoleScope();
         supabaseDataLoadError = null;
         showSupabaseStatus(supabaseStatusMessage());
         refreshDataViews(
@@ -2556,10 +2535,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     } else if (document.body.dataset.page === "teacher-sheets") {
       await loadSupabaseTeacherSheetData();
       refreshDataViews();
+    } else if (window.schoolUserProfile) {
+      await loadSupabaseTeacherSheetData();
+      refreshDataViews();
     } else {
       await loadSupabaseSchoolData();
       refreshDataViews();
     }
+    applySchoolRoleScope();
     supabaseDataLoadError = null;
     showSupabaseStatus(supabaseStatusMessage());
     window.dispatchEvent(new CustomEvent("classmark:data-updated"));
@@ -2568,7 +2551,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.error("Could not load school data from Supabase.", error);
     showSupabaseStatus(`Could not load data from Supabase: ${error.message || "check the required tables and read policies."}`, true);
   }
-  setupTeacherProfile();
+
   getSubjects();
   updateDepartmentSelects();
   setupDepartmentForm();
