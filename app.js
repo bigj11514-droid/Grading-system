@@ -820,9 +820,9 @@ function renderSidebar() {
     }
   }
   document.getElementById("sidebar").innerHTML = `
-    <a class="brand" href="${root}index.html" target="_self" aria-label="Jasper Elite School dashboard">
+    <a class="brand" href="${root}index.html" target="_self" aria-label="Y_Cohde Acasdemy dashboard">
       <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
-      <span class="brand-name">Jasper Elite School<small>ACADEMIC INSIGHTS</small></span>
+      <span class="brand-name">Y_Cohde Acasdemy<small>ACADEMIC INSIGHTS</small></span>
     </a>
     <nav class="side-nav" aria-label="Main navigation">
       ${links
@@ -1481,7 +1481,7 @@ function updateTerminalPrintTemplate(student, term, report, attendanceRecord) {
     document.getElementById(id).textContent = value || "";
   };
 
-  setText("terminal-school-name", "Jasper Elite School");
+  setText("terminal-school-name", "Y_Cohde Acasdemy");
   setText("terminal-academic-year", academicYear);
   setText("terminal-term", term);
   setText("terminal-student-name", student?.studentName);
