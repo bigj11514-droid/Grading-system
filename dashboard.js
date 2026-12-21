@@ -235,7 +235,7 @@ async function refreshDashboardData() {
       level: dashboardText(item.level), term: dashboardText(dashboardFirst(item, "term", "academic_term", "academicTerm"), "Term not set"),
       daysPresent: dashboardFirst(item, "days_present", "daysPresent", "attendance_days", "total_days_present"),
     }));
-    if (schoolProfile) {
+    if (schoolProfile && schoolProfile.role !== "teacher") {
       const assignedClasses = schoolProfile.role === "classTeacher"
         ? [schoolProfile.className]
         : schoolProfile.classes || [];

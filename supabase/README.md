@@ -1,47 +1,52 @@
-# Supabase authentication and role access
+# Supabase Auth and school roles
 
-This app exclusively uses the existing Supabase project for Authentication and
-school records.
+The app has one email/password login for Principal and Teacher accounts. Supabase
+Auth verifies credentials, then the app reads public.school_users by Auth
+user_id first and email second. Only role principal or teacher with status
+active can enter. A missing, invited, disabled, or unknown role shows:
+“No active school role assigned. Please contact the Principal.”
 
-## One-time setup
+## Setup
 
-1. In Supabase Authentication, enable Email/Password sign-in and set the email
-   confirmation behavior you want for teacher activation.
-2. Run `supabase/role_access.sql` in the Supabase SQL Editor. It creates
-   `school_users`, `school_user_classes`, and
-   `teacher_invites`; adds the signup trigger; and installs RLS policies
-   for the existing `students`, `scores`,
-   `attendance`, and `subjects` tables. The script replaces
-   existing policies on those four data tables so older permissive policies do
-   not bypass the new teacher scopes.
-3. Create the first Principal user in Supabase Authentication. Copy that Auth
-   user's UUID and run the bootstrap `insert` at the bottom of
-   `role_access.sql`, replacing the sample UUID, email, and name.
-4. Sign in as Principal at `login.html`. Add teacher email addresses and
-   assignments in the Principal dashboard. Teachers choose a password with
-   “Activate a teacher invitation” using the same email.
+1. Enable Email/Password in Supabase Authentication.
+2. Create the Principal Auth user in Supabase Authentication -> Users.
+3. In supabase/role_access.sql, replace principal@example.com with the
+   Principal's real email and run the SQL in the Supabase SQL Editor. It adds
+   role/status/full_name when missing, links the Auth UUID, sets the Principal
+   role active, preserves id/email/user_id/password, applies school_users RLS,
+   and runs NOTIFY pgrst, 'reload schema'. The legacy password column is never
+   read or written by the app.
+4. Set the Edge Function service secret and deploy the function:
 
-## Role behavior
+   ```sh
+   supabase link --project-ref gwjibeptggbyeganpfsg
+   supabase secrets set SUPABASE_SERVICE_ROLE_KEY=YOUR_SERVICE_ROLE_KEY
+   supabase functions deploy invite-teacher
+   ```
 
-Principal profiles can manage students, subjects, and teacher invitations and
-read school-wide student, score, and attendance data. Class teachers can read
-and enter records for assigned classes. Subject teachers can read and enter
-scores for their subject and assigned classes; attendance remains with class
-teachers. Supabase RLS enforces these limits for API requests as well as the
-page filters.
+   The service-role key must stay server-side and must not go in browser code.
+5. Sign in at login.html. Principal accounts open admin/principal.html and
+   Teacher accounts open teachers/class-lists.html.
 
-The Principal overview averages each student's saved exam marks across
-subjects. An average of 25/50 or higher is counted as passing. Students without
-exam marks are listed separately.
+## Teacher accounts
 
-## Schema assumptions
+The Principal enters a Gmail address, optional name, and temporary password.
+The invite-teacher Edge Function verifies the active Principal against
+school_users, creates the user's Supabase Auth account, then saves a teacher
+row with status active. If the school_users write fails, the function removes
+the newly created Auth user. The temporary password is sent to Supabase Auth,
+never to public.school_users.password.
 
-The migration expects the app's existing columns: `students.student_id`,
-`students.class_name`, `scores.student_id`,
-`scores.subject`, `scores.class_name`, and
-`attendance.class_name`. If the live `scores` table uses a
-subject column named `department` instead, rename that column or adapt
-`school_subject_class_allowed` and its policies before running the
-migration. The app's Supabase URL and publishable key remain in
-`supabase-client.js`; service-role keys must never be placed in the browser.
+The dashboard lists teachers and supports activate, deactivate, and remove.
+Removing a school_users row leaves the Auth user in place but without app
+access. A pending row with status invited and no user_id can be completed from
+the teacher list by setting an initial password.
+
+## RLS
+
+The SQL grants Principals access to all school_users rows and management
+operations. Teachers can select only the row matching their Auth user_id or
+verified Auth email. Teachers cannot insert, update, or delete school_users
+rows. The invite Edge Function checks the Principal role before using its
+server-only service key.
 

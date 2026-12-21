@@ -19,17 +19,18 @@
       <header class="page-header"><div><p class="eyebrow">SCHOOL ADMINISTRATION</p><h1>Principal overview</h1><p class="page-subtitle">Manage teacher assignments and review pass and fail counts across the school.</p></div></header>
       <p class="form-message" id="principal-status" role="status" aria-live="polite">Checking your Principal account…</p>
       <section class="panel form-panel" id="teacher-admin" hidden>
-        <div class="panel-heading"><div><h2>Invite and assign a teacher</h2><p class="panel-subtitle">Save a teacher invitation and assignment. The teacher then activates their login with this email.</p></div></div>
+        <div class="panel-heading"><div><h2>Invite Teacher</h2><p class="panel-subtitle">Create the teacher's Supabase Auth account and school role. The temporary password is sent only to Supabase Auth.</p></div></div>
         <form id="teacher-form" class="student-form">
-          <label class="field">Teacher name<input name="displayName" maxlength="100" required></label>
-          <label class="field">Teacher email address<input name="email" type="email" autocomplete="off" required></label>
-          <label class="field">Teacher role<select name="role" id="teacher-role" required><option value="classTeacher">Class teacher</option><option value="subjectTeacher">Subject teacher</option></select></label>
-          <label class="field" id="class-assignment">Assigned class<select name="className" id="teacher-class" required></select></label>
-          <label class="field" id="subject-assignment" hidden>Assigned subject<select name="subject" id="teacher-subject"></select></label>
-          <label class="field" id="classes-assignment" hidden>Assigned classes<select name="classes" id="teacher-classes" multiple size="5"></select><small>Use Ctrl (Windows) or Command (Mac) to select more than one class.</small></label>
-          <button class="button button-primary" type="submit">Save teacher invitation</button>
+          <label class="field">Teacher Gmail address<input name="email" type="email" autocomplete="off" placeholder="teacher@gmail.com" required></label>
+          <label class="field">Full name (optional)<input name="fullName" maxlength="100" autocomplete="name"></label>
+          <label class="field">Initial / temporary password<input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+          <button class="button button-primary" type="submit">Create teacher login</button>
         </form>
         <p class="form-message" id="teacher-message" role="status" aria-live="polite"></p>
+      </section>
+      <section class="panel" id="teacher-list-panel" hidden>
+        <div class="panel-heading"><div><h2>Teacher accounts</h2><p class="panel-subtitle">Activate, disable, or remove a teacher's school role.</p></div><button class="button button-secondary" id="refresh-teachers" type="button">Refresh</button></div>
+        <div id="teacher-list" class="table-wrap"></div>
       </section>
       <section class="panel" id="analytics-panel" hidden>
         <div class="panel-heading"><div><h2>Passing and failing by class</h2><p class="panel-subtitle">Students are classified by their average exam mark across saved subjects. Pass is 25/50 or higher.</p></div><button class="button button-secondary" id="refresh-analytics" type="button">Refresh</button></div>

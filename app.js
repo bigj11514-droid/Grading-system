@@ -837,7 +837,7 @@ function renderSidebar() {
     </nav>
     <div class="sidebar-footer">
       <div class="teacher-avatar" aria-hidden="true">JS</div>
-      <div><strong>${escapeHTML(window.schoolUserProfile?.displayName || "School workspace")}</strong><small>${window.schoolUserProfile ? escapeHTML(window.schoolUserProfile.role === "subjectTeacher" ? `${window.schoolUserProfile.subject} teacher` : "Class teacher") : "Academic management"}</small></div>
+      <div><strong>${escapeHTML(window.schoolUserProfile?.displayName || "School workspace")}</strong><small>${window.schoolUserProfile ? escapeHTML(window.schoolUserProfile.role === "teacher" ? "Teacher" : window.schoolUserProfile.role === "subjectTeacher" ? `${window.schoolUserProfile.subject} teacher` : "Class teacher") : "Academic management"}</small></div>
       ${window.schoolUserProfile ? '<button class="button button-secondary" id="school-sign-out" type="button">Sign out</button>' : ""}
     </div>`;
   document.getElementById("school-sign-out")?.addEventListener("click", async () => {
@@ -854,7 +854,12 @@ async function initializeSchoolRoleAccess() {
   const profile = await authService.getSchoolProfile();
   const root = page === "students" ? "../" : "";
   if (!profile) {
-    location.replace(`${root}login.html`);
+    location.replace(`${root}login.html?error=role`);
+    return false;
+  }
+  if (profile.status !== "active" || !["principal", "teacher"].includes(profile.role)) {
+    await authService.supabase.auth.signOut();
+    location.replace(`${root}login.html?error=role`);
     return false;
   }
   if (["principal", "administrator"].includes(profile.role)) {
@@ -873,6 +878,7 @@ async function initializeSchoolRoleAccess() {
 function applySchoolRoleScope() {
   const profile = window.schoolUserProfile;
   if (!profile) return;
+  if (profile.role === "teacher") return;
   const assignedClasses = profile.role === "classTeacher"
     ? [profile.className]
     : Array.isArray(profile.classes) ? profile.classes : [];
@@ -2236,7 +2242,7 @@ function setupTeacherSheets() {
     const hasAttendance = attendanceInputs.some((input) => input.value !== "");
     const message = document.getElementById("sheet-message");
     const roleProfile = window.schoolUserProfile;
-    if (roleProfile) {
+    if (roleProfile && ["classTeacher", "subjectTeacher"].includes(roleProfile.role)) {
       const allowedClasses = roleProfile.role === "classTeacher"
         ? [roleProfile.className]
         : roleProfile.classes || [];
