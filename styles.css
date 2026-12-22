@@ -1154,3 +1154,7 @@ body[data-page="login"] .form-message.error { color: #ff9dac; }
   body[data-page="login"] .login-submit,
   body[data-page="login"] .login-home-link { transition: none; }
 }
+/* School crest branding */
+.brand-mark,
+.dashboard-brand-mark { overflow: hidden; padding: 0; }
+.brand-crest { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: inherit; }

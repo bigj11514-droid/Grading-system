@@ -821,7 +821,7 @@ function renderSidebar() {
   }
   document.getElementById("sidebar").innerHTML = `
     <a class="brand" href="${root}index.html" target="_self" aria-label="Y_Cohde Academy dashboard">
-      <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
+      <span class="brand-mark" aria-hidden="true"><img class="brand-crest" src="${root}school-crest.png" alt=""></span>
       <span class="brand-name">Y_Cohde Academy<small>ACADEMIC INSIGHTS</small></span>
     </a>
     <nav class="side-nav" aria-label="Main navigation">
