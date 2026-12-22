@@ -28,27 +28,52 @@
       <div class="sidebar-footer"><div class="teacher-avatar" aria-hidden="true">JS</div><div><strong>School workspace</strong><small>Academic management</small></div></div>
     </aside>
     <main class="login-shell">
-      <a class="brand login-brand" href="index.html">
-        <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
-        <span class="brand-name">Y_Cohde Acasdemy<small>ACADEMIC INSIGHTS</small></span>
-      </a>
-      <section class="login-panel" aria-labelledby="login-title">
-        <p class="eyebrow">SCHOOL WORKSPACE</p>
-        <h1 id="login-title">Sign in to Y_Cohde Acasdemy</h1>
-        <p class="page-subtitle">Principal and teachers sign in with their assigned school account.</p>
-        <form class="login-form" id="school-login-form">
-          <label class="field" for="login-email">Email address
-            <input id="login-email" type="email" autocomplete="username" placeholder="name@school.com" required>
-          </label>
-          <label class="field" for="login-password">Password
-            <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-          </label>
-          <button class="button button-primary login-submit" type="submit">Sign in</button>
-          <p class="form-message" id="login-message" role="alert" aria-live="polite"></p>
-        </form>
-        <a class="login-home-link" href="index.html">← Back to overview</a>
-      </section>
-      <p class="login-security-note">Your access and assignments are managed by your school Principal.</p>
+      <div class="login-atmosphere" aria-hidden="true">
+        <span class="atmosphere-orb atmosphere-orb-one"></span>
+        <span class="atmosphere-orb atmosphere-orb-two"></span>
+        <span class="atmosphere-orb atmosphere-orb-three"></span>
+      </div>
+      <div class="login-layout">
+        <section class="login-story" aria-labelledby="login-story-title">
+          <p class="login-kicker"><span class="pulse-dot"></span> SECURE ACADEMIC NETWORK</p>
+          <h2 id="login-story-title">Every mark,<br><span>meaningfully connected.</span></h2>
+          <p class="login-story-copy">Bring marking, learner progress, and confident decisions into one calm workspace.</p>
+          <div class="signal-cards" aria-hidden="true">
+            <div class="signal-card signal-card-primary"><span class="signal-light"></span><span class="signal-card-label">MARKING FLOW</span><strong>Feedback in sync</strong><span class="signal-card-line"></span></div>
+            <div class="signal-card signal-card-secondary"><span class="signal-light"></span><span class="signal-card-label">LEARNER VIEW</span><strong>Progress, clarified</strong><span class="signal-card-line"></span></div>
+            <div class="signal-card signal-card-tertiary"><span class="signal-light"></span><span class="signal-card-label">SCHOOL PULSE</span><strong>Decisions with signal</strong><span class="signal-card-line"></span></div>
+          </div>
+        </section>
+        <div class="login-card-wrap">
+          <a class="brand login-brand" href="index.html">
+            <span class="brand-mark" aria-hidden="true">J<span>.</span></span>
+            <span class="brand-name">Y_Cohde Acasdemy<small>ACADEMIC INSIGHTS</small></span>
+          </a>
+          <section class="login-panel" aria-labelledby="login-title">
+            <div class="login-panel-glow" aria-hidden="true"></div>
+            <div class="login-panel-content">
+              <p class="eyebrow">SCHOOL WORKSPACE</p>
+              <h1 id="login-title">Sign in to Y_Cohde Acasdemy</h1>
+              <p class="page-subtitle">Principal and teachers sign in with their assigned school account.</p>
+              <form class="login-form" id="school-login-form">
+                <label class="field" for="login-email">Email address
+                  <input id="login-email" type="email" autocomplete="username" placeholder="name@school.com" required>
+                </label>
+                <label class="field password-field" for="login-password">Password
+                  <span class="password-input-wrap">
+                    <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+                    <button class="password-toggle" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+                  </span>
+                </label>
+                <button class="button button-primary login-submit" type="submit"><span>Sign in</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+                <p class="form-message" id="login-message" role="alert" aria-live="polite"></p>
+              </form>
+              <a class="login-home-link" href="index.html"><span aria-hidden="true">←</span> Back to overview</a>
+            </div>
+          </section>
+          <p class="login-security-note"><span class="security-lock" aria-hidden="true">✦</span> Your access and assignments are managed by your school Principal.</p>
+        </div>
+      </div>
     </main>
   </div>
   <script type="module">
@@ -56,6 +81,15 @@
     const form = document.getElementById("school-login-form");
     const message = document.getElementById("login-message");
     const submit = form.querySelector("button[type=submit]");
+    const passwordInput = document.getElementById("login-password");
+    const passwordToggle = form.querySelector(".password-toggle");
+    passwordToggle.addEventListener("click", () => {
+      const isVisible = passwordInput.type === "text";
+      passwordInput.type = isVisible ? "password" : "text";
+      passwordToggle.textContent = isVisible ? "Show" : "Hide";
+      passwordToggle.setAttribute("aria-label", isVisible ? "Show password" : "Hide password");
+      passwordToggle.setAttribute("aria-pressed", String(!isVisible));
+    });
     if (new URLSearchParams(location.search).get("error") === "role") {
       message.textContent = "No active school role assigned. Please contact the Principal.";
       message.className = "form-message error";
