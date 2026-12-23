@@ -1682,3 +1682,8 @@ body[data-page="login"] .login-panel:focus-within .login-submit .button-arrow { 
   body[data-page="login"] .login-panel:hover,
   body[data-page="login"] .login-panel:focus-within { transform: none; }
 }
+/* Keep the mobile login focused on the form */
+@media screen and (max-width: 900px) {
+  body[data-page="login"] .login-layout { display: block; width: min(100%, 440px); }
+  body[data-page="login"] .login-story { display: none; }
+}
