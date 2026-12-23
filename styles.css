@@ -1158,7 +1158,7 @@ body[data-page="login"] .form-message.error { color: #ff9dac; }
 .brand-mark,
 .dashboard-brand-mark { overflow: hidden; padding: 0; }
 .brand-crest { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; border-radius: inherit; }
-+
+
 
 /* Unified futuristic surfaces and phone-first touch targets. */
 @media screen {
@@ -1501,4 +1501,50 @@ body[data-page="login"] .form-message.error { color: #ff9dac; }
   body[data-page="overview"] .dashboard-mobile-toggle { width: 42px; height: 42px; }
   body[data-page="overview"] .student-grid { grid-template-columns: 1fr; }
   body[data-page="overview"] .student-card { min-height: 132px; }
+}
+
+/* Cyan and white header light sweep */
+body[data-page="overview"] .dashboard-topbar,
+body:not([data-page="overview"]) .sidebar { overflow: visible; }
+body[data-page="overview"] .dashboard-topbar::after,
+body:not([data-page="overview"]) .sidebar::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, transparent 24%, rgba(255, 255, 255, .15) 39%, #ffffff 48%, #50e4ff 53%, rgba(80, 228, 255, .2) 67%, transparent 82%);
+  background-position: -260px 0;
+  background-repeat: no-repeat;
+  background-size: 260px 100%;
+  box-shadow: 0 0 13px rgba(80, 228, 255, .65);
+  content: "";
+  pointer-events: none;
+  animation: header-light-sweep 4.2s linear infinite;
+}
+@keyframes header-light-sweep {
+  from { background-position: -260px 0; }
+  to { background-position: calc(100% + 260px) 0; }
+}
+
+/* Keep the login accents inside the same cyan and white system. */
+body[data-page="login"] .login-story h2 span { color: #72eaff; text-shadow: 0 0 34px rgba(80, 228, 255, .25); }
+body[data-page="login"] .signal-card::before { background: linear-gradient(120deg, rgba(80, 228, 255, .55), transparent 42%, rgba(255, 255, 255, .25)); }
+body[data-page="login"] .signal-light,
+body[data-page="login"] .signal-card-secondary .signal-light,
+body[data-page="login"] .signal-card-tertiary .signal-light {
+  background: #50e4ff;
+  box-shadow: 0 0 0 4px rgba(80, 228, 255, .12), 0 0 14px 3px rgba(80, 228, 255, .72);
+}
+body[data-page="login"] .signal-card-line { background: linear-gradient(90deg, rgba(80, 228, 255, .85), rgba(255, 255, 255, .05)); }
+body[data-page="login"] .signal-card-line::after { background: #ffffff; box-shadow: 0 0 10px 2px rgba(80, 228, 255, .8); }
+body[data-page="login"] .login-panel-glow { background: linear-gradient(90deg, transparent, #50e4ff, #ffffff, transparent); box-shadow: 0 0 20px 2px rgba(80, 228, 255, .65); }
+body[data-page="login"] .login-submit { color: #06131d; background: linear-gradient(100deg, #50e4ff 0%, #c9fbff 48%, #ffffff 140%); box-shadow: 0 10px 27px rgba(80, 228, 255, .28), inset 0 1px 0 rgba(255, 255, 255, .65); }
+body[data-page="login"] .login-submit:hover { box-shadow: 0 13px 33px rgba(80, 228, 255, .4), 0 0 22px rgba(255, 255, 255, .16); }
+body[data-page="login"] .login-home-link { color: #72eaff; }
+body[data-page="login"] .login-home-link:hover { color: #ffffff; }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="overview"] .dashboard-topbar::after,
+  body:not([data-page="overview"]) .sidebar::after { animation: none; background-position: 50% 0; }
 }
