@@ -1629,3 +1629,56 @@ body[data-page="login"] .login-shell {
   body:not([data-page="overview"])::before,
   body:not([data-page="overview"])::after { animation: none; }
 }
+/* Interactive login card entrance */
+body[data-page="login"] .login-panel {
+  transform: translateY(0) scale(1);
+  transition: transform .38s cubic-bezier(.22, 1, .36, 1), box-shadow .38s ease, border-color .38s ease;
+}
+body[data-page="login"] .login-panel:hover,
+body[data-page="login"] .login-panel:focus-within {
+  border-color: rgba(80, 228, 255, .62);
+  box-shadow: 0 34px 90px rgba(0, 0, 0, .44), 0 0 38px rgba(80, 228, 255, .2), inset 0 1px rgba(255, 255, 255, .07);
+  transform: translateY(-7px) scale(1.012);
+}
+body[data-page="login"] .login-panel-content > *,
+body[data-page="login"] .login-form > * {
+  transform: translateY(0);
+  transition: transform .36s cubic-bezier(.22, 1, .36, 1), opacity .36s ease;
+}
+body[data-page="login"] .login-panel:hover .login-panel-content > *,
+body[data-page="login"] .login-panel:focus-within .login-panel-content > * {
+  animation: login-card-slide-in .52s cubic-bezier(.22, 1, .36, 1) both;
+}
+body[data-page="login"] .login-panel:hover .login-panel-content > *:nth-child(1),
+body[data-page="login"] .login-panel:focus-within .login-panel-content > *:nth-child(1) { animation-delay: 0s; }
+body[data-page="login"] .login-panel:hover .login-panel-content > *:nth-child(2),
+body[data-page="login"] .login-panel:focus-within .login-panel-content > *:nth-child(2) { animation-delay: .05s; }
+body[data-page="login"] .login-panel:hover .login-panel-content > *:nth-child(3),
+body[data-page="login"] .login-panel:focus-within .login-panel-content > *:nth-child(3) { animation-delay: .1s; }
+body[data-page="login"] .login-panel:hover .login-panel-content > *:nth-child(4),
+body[data-page="login"] .login-panel:focus-within .login-panel-content > *:nth-child(4) { animation-delay: .16s; }
+body[data-page="login"] .login-panel:hover .login-panel-content > *:nth-child(5),
+body[data-page="login"] .login-panel:focus-within .login-panel-content > *:nth-child(5) { animation-delay: .22s; }
+body[data-page="login"] .login-panel:hover .login-form > *,
+body[data-page="login"] .login-panel:focus-within .login-form > * { animation: login-card-slide-in .48s cubic-bezier(.22, 1, .36, 1) both; }
+body[data-page="login"] .login-panel:hover .login-form > *:nth-child(1),
+body[data-page="login"] .login-panel:focus-within .login-form > *:nth-child(1) { animation-delay: .15s; }
+body[data-page="login"] .login-panel:hover .login-form > *:nth-child(2),
+body[data-page="login"] .login-panel:focus-within .login-form > *:nth-child(2) { animation-delay: .21s; }
+body[data-page="login"] .login-panel:hover .login-form > *:nth-child(3),
+body[data-page="login"] .login-panel:focus-within .login-form > *:nth-child(3) { animation-delay: .27s; }
+body[data-page="login"] .login-panel:hover .login-form > *:nth-child(4),
+body[data-page="login"] .login-panel:focus-within .login-form > *:nth-child(4) { animation-delay: .33s; }
+body[data-page="login"] .login-panel:hover .login-submit .button-arrow,
+body[data-page="login"] .login-panel:focus-within .login-submit .button-arrow { transform: translate(3px, -3px); }
+@keyframes login-card-slide-in {
+  from { opacity: .68; transform: translate3d(-15px, 9px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="login"] .login-panel,
+  body[data-page="login"] .login-panel-content > *,
+  body[data-page="login"] .login-form > * { transition: none; animation: none; }
+  body[data-page="login"] .login-panel:hover,
+  body[data-page="login"] .login-panel:focus-within { transform: none; }
+}
