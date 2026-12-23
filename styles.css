@@ -1548,13 +1548,17 @@ body[data-page="login"] .login-home-link:hover { color: #ffffff; }
   body[data-page="overview"] .dashboard-topbar::after,
   body:not([data-page="overview"]) .sidebar::after { animation: none; background-position: 50% 0; }
 }
-/* Light cyan and white animated page canvas */
+/* Dark cyan and white animated page canvas */
 body[data-page="overview"],
 body:not([data-page="overview"]) {
   position: relative;
   isolation: isolate;
-  color-scheme: light;
-  background: linear-gradient(135deg, #f8feff 0%, #e9fbff 45%, #f8ffff 100%);
+  color-scheme: dark;
+  color: #eafaff;
+  background:
+    radial-gradient(ellipse at 8% -12%, rgba(24, 179, 221, .22), transparent 35%),
+    radial-gradient(ellipse at 92% 108%, rgba(19, 94, 157, .25), transparent 38%),
+    linear-gradient(145deg, #030a12 0%, #071723 55%, #041118 100%);
 }
 body[data-page="overview"]::before,
 body[data-page="overview"]::after,
@@ -1563,33 +1567,54 @@ body:not([data-page="overview"])::after {
   position: fixed;
   z-index: -1;
   display: block;
-  width: 52vw;
-  height: 52vw;
+  width: 58vw;
+  height: 58vw;
   min-width: 360px;
   min-height: 360px;
   border-radius: 50%;
   content: "";
   pointer-events: none;
-  filter: blur(18px);
-  opacity: .62;
+  filter: blur(26px);
+  opacity: .48;
 }
 body[data-page="overview"]::before,
 body:not([data-page="overview"])::before {
-  top: -24vw;
-  left: -14vw;
-  background: radial-gradient(circle at 55% 55%, rgba(97, 231, 255, .48), rgba(190, 248, 255, .18) 42%, transparent 72%);
+  top: -27vw;
+  left: -17vw;
+  background: radial-gradient(circle at 55% 55%, rgba(26, 220, 255, .34), rgba(10, 96, 140, .12) 42%, transparent 72%);
   animation: page-cyan-drift-one 18s ease-in-out infinite alternate;
 }
 body[data-page="overview"]::after,
 body:not([data-page="overview"])::after {
-  right: -18vw;
-  bottom: -27vw;
-  background: radial-gradient(circle at 44% 43%, rgba(255, 255, 255, .92), rgba(111, 229, 248, .28) 46%, transparent 72%);
+  right: -21vw;
+  bottom: -29vw;
+  background: radial-gradient(circle at 44% 43%, rgba(66, 178, 228, .22), rgba(18, 72, 119, .14) 46%, transparent 72%);
   animation: page-cyan-drift-two 22s ease-in-out infinite alternate;
 }
 body[data-page="overview"] .analytics-dashboard,
 body:not([data-page="overview"]) .app-shell { position: relative; z-index: 1; background: transparent; }
-body[data-page="login"] .login-shell { background: transparent; }
+body[data-page="overview"] .dashboard-topbar,
+body:not([data-page="overview"]) .sidebar {
+  background: linear-gradient(105deg, rgba(4, 13, 23, .97), rgba(7, 27, 42, .96) 65%, rgba(4, 43, 55, .96));
+  border-color: rgba(80, 228, 255, .24);
+  box-shadow: 0 14px 42px rgba(0, 0, 0, .38);
+}
+body[data-page="overview"] .analytics-card,
+body[data-page="overview"] .dashboard-filters,
+body[data-page="overview"] .performer-card,
+body[data-page="overview"] .student-details-dialog,
+body[data-page="overview"] .dashboard-popover,
+body:not([data-page="overview"]) .panel,
+body:not([data-page="overview"]) .stat-card {
+  background: linear-gradient(145deg, rgba(10, 29, 44, .92), rgba(5, 17, 29, .94));
+  border-color: rgba(66, 166, 195, .3);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .28), inset 0 1px rgba(255, 255, 255, .04);
+}
+body[data-page="login"] .login-shell {
+  background:
+    radial-gradient(ellipse at 70% 10%, rgba(17, 94, 132, .25), transparent 38%),
+    linear-gradient(145deg, #030a12 0%, #071723 55%, #041118 100%);
+}
 @keyframes page-cyan-drift-one {
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(12vw, 13vh, 0) scale(1.18); }
