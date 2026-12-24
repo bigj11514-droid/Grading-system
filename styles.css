@@ -1426,7 +1426,7 @@ body[data-page="login"] .form-message.error { color: #ff9dac; }
   body:not([data-page="overview"]) .sidebar-footer > div { display: none; }
   body:not([data-page="overview"]) .sidebar-footer .button { min-height: 44px; padding: 0 12px; }
   body:not([data-page="overview"]) .side-nav {
-    display: flex;
+    display: none;
     order: 3;
     flex: 0 0 100%;
     flex-wrap: nowrap;
@@ -1438,6 +1438,7 @@ body[data-page="login"] .form-message.error { color: #ff9dac; }
     scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
   }
+  body:not([data-page="overview"]) .sidebar.nav-open .side-nav { display: flex; }
   body:not([data-page="overview"]) .nav-link {
     min-height: 44px;
     flex: 0 0 auto;
