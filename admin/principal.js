@@ -4,6 +4,23 @@ const status = document.getElementById("principal-status");
 const classNames = ["Basic 1", "Basic 2", "Basic 3", "Basic 4", "Basic 5", "Basic 6", "JHS 1", "JHS 2", "JHS 3"];
 let principalProfile = null;
 
+const sidebar = document.querySelector(".sidebar");
+const navigationToggle = sidebar?.querySelector(".nav-toggle");
+const navigation = sidebar?.querySelector(".side-nav");
+if (sidebar && navigationToggle && navigation) {
+  navigation.id = "principal-navigation";
+  const setNavigationOpen = (open) => {
+    sidebar.classList.toggle("nav-open", open);
+    navigationToggle.setAttribute("aria-expanded", String(open));
+    navigationToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+  };
+  navigationToggle.addEventListener("click", () => setNavigationOpen(!sidebar.classList.contains("nav-open")));
+  navigation.addEventListener("click", () => setNavigationOpen(false));
+  window.matchMedia("(min-width: 681px)").addEventListener("change", (event) => {
+    if (event.matches) setNavigationOpen(false);
+  });
+}
+
 function escapeHTML(value) {
   return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 }

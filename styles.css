@@ -29,6 +29,15 @@ button, a, input, select { outline-color: #9c92ee; }
 .nav-link { min-height: 45px; gap: 13px; padding: 0 12px; color: #71798c; border-radius: 9px; font-weight: 600; }
 .nav-link:hover, .nav-link.active { color: var(--purple); background: #f0efff; }
 .nav-icon { display: grid; width: 21px; place-items: center; font-size: 19px; }
+.nav-toggle { display: none; }
+.nav-toggle-bars,
+.nav-toggle-bars::before,
+.nav-toggle-bars::after { display: block; width: 20px; height: 2px; background: currentColor; border-radius: 2px; content: ""; }
+.nav-toggle-bars { position: relative; }
+.nav-toggle-bars::before,
+.nav-toggle-bars::after { position: absolute; left: 0; }
+.nav-toggle-bars::before { top: -6px; }
+.nav-toggle-bars::after { top: 6px; }
 .sidebar-footer { gap: 11px; margin-top: auto; padding: 15px 7px 1px; border-top: 1px solid var(--line); }
 .teacher-avatar { display: grid; width: 35px; height: 35px; place-items: center; color: var(--purple); background: #eeecff; border-radius: 50%; font-weight: 700; }
 .sidebar-footer strong, .sidebar-footer small { display: block; }
@@ -37,7 +46,6 @@ button, a, input, select { outline-color: #9c92ee; }
 
 .main-content { max-width: 1600px; margin-left: 248px; padding: 44px clamp(28px, 4vw, 64px) 60px; }
 .login-shell { display: flex; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: 32px 20px; }
-.login-brand { margin-bottom: 24px; }
 .login-panel { width: min(100%, 440px); padding: 32px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .login-panel h1 { margin-bottom: 8px; }
 .login-notice { margin: 22px 0; padding: 14px 15px; color: #f3c878; background: #f3c87814; border: 1px solid #f3c87855; border-radius: 9px; font-size: 12px; line-height: 1.5; }
@@ -845,10 +853,6 @@ body:not([data-page="overview"]) .nav-link:focus-visible,
 body:not([data-page="overview"]) .profile-button:focus-visible,
 body:not([data-page="overview"]) .icon-button:focus-visible { outline: 2px solid #8e79db; outline-offset: 3px; }
 body[data-page="login"] { background: #f4f5fa; }
-body[data-page="login"] .login-brand { color: #302f4b; }
-body[data-page="login"] .login-brand .brand-mark { color: #392775; background: #fff; border-color: #e5e1f0; box-shadow: 0 5px 18px #24144814; }
-body[data-page="login"] .login-brand .brand-name { color: #302f4b; }
-body[data-page="login"] .login-brand .brand-name small { color: #77768c; }
 body[data-page="login"] .login-panel { color: #302f4b; background: #fff; border-color: #e8e9f0; box-shadow: 0 10px 36px #2c27520f; }
 body[data-page="login"] .login-panel h1 { color: #302f4b; text-shadow: none; }
 body[data-page="login"] .login-panel .page-subtitle { color: #77768c; }
@@ -879,11 +883,13 @@ body[data-page="login"] .login-home-link { color: #6753ba; }
   body:not([data-page="overview"]) .main-content { width: min(calc(100% - 36px), 1370px); }
 }
 @media (max-width: 680px) {
-  body:not([data-page="overview"]) .sidebar { position: relative; width: 100%; min-height: 0; padding: 10px 13px; border: 0; }
+  body:not([data-page="overview"]) .sidebar { position: relative; width: 100%; min-height: 0; flex-wrap: wrap; padding: 10px 13px; border: 0; }
   body:not([data-page="overview"]) .brand { flex: 1 1 auto; }
-  body:not([data-page="overview"]) .side-nav { margin-top: 3px; }
+  body:not([data-page="overview"]) .nav-toggle { display: grid; width: 42px; height: 42px; flex: 0 0 42px; order: 2; place-items: center; color: #fff; background: #ffffff12; border: 1px solid #ffffff2e; border-radius: 9px; cursor: pointer; }
+  body:not([data-page="overview"]) .side-nav { display: none; flex: 0 0 100%; order: 3; margin-top: 3px; }
+  body:not([data-page="overview"]) .sidebar.nav-open .side-nav { display: grid; }
   body:not([data-page="overview"]) .nav-link { min-height: 36px; gap: 5px; padding: 0 9px; font-size: 9px; }
-  body:not([data-page="overview"]) .nav-icon { display: none; }
+  body:not([data-page="overview"]) .nav-icon { display: grid; }
   body:not([data-page="overview"]) .sidebar-footer { display: none; }
   body:not([data-page="overview"]) .main-content { width: calc(100% - 28px); padding-top: 12px; }
   body:not([data-page="overview"]) .profile-bar { margin-bottom: 12px; }
@@ -1084,7 +1090,6 @@ body[data-page="login"] .signal-card-line { position: absolute; top: 50%; right:
 body[data-page="login"] .signal-card-line::after { position: absolute; top: -2px; left: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--login-cyan); box-shadow: 0 0 10px 2px rgba(77, 228, 245, .6); content: ""; animation: login-travel 2.8s linear infinite; }
 body[data-page="login"] .signal-card-tertiary .signal-card-line { display: none; }
 body[data-page="login"] .login-card-wrap { width: 100%; }
-body[data-page="login"] .login-brand { width: max-content; margin: 0 0 20px 4px; }
 body[data-page="login"] .login-panel { position: relative; width: 100%; padding: 0; overflow: hidden; color: var(--login-ink); background: var(--login-panel); border: 1px solid rgba(166, 180, 231, .22); border-radius: 26px; box-shadow: 0 30px 90px rgba(0, 0, 0, .35), 0 0 50px rgba(99, 74, 204, .12); backdrop-filter: blur(24px); }
 body[data-page="login"] .login-panel::before { position: absolute; inset: 0; z-index: 0; background: linear-gradient(135deg, rgba(167, 139, 250, .12), transparent 33%, transparent 70%, rgba(77, 228, 245, .08)); content: ""; pointer-events: none; }
 body[data-page="login"] .login-panel::after { position: absolute; top: -70px; right: -70px; width: 160px; height: 160px; border: 1px solid rgba(77, 228, 245, .25); border-radius: 50%; box-shadow: 0 0 0 14px rgba(77, 228, 245, .025), 0 0 0 30px rgba(77, 228, 245, .02); content: ""; pointer-events: none; }
@@ -1135,7 +1140,6 @@ body[data-page="login"] .form-message.error { color: #ff9dac; }
   body[data-page="login"] .login-shell { min-height: calc(100vh - 104px); padding: 42px 18px 45px; }
   body[data-page="login"] .login-layout { display: block; width: min(100%, 440px); }
   body[data-page="login"] .login-story { display: none; }
-  body[data-page="login"] .login-brand { margin-bottom: 18px; }
   body[data-page="login"] .login-panel-content { padding: 32px 25px 27px; }
 }
 @media (max-width: 450px) {

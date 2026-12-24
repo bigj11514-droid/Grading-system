@@ -762,6 +762,26 @@ function formatAverage(value) {
   return value === null ? "—" : `${value.toFixed(1)}%`;
 }
 
+function setupMobileNavigation() {
+  document.querySelectorAll(".sidebar").forEach((sidebar) => {
+    const toggle = sidebar.querySelector(".nav-toggle");
+    const nav = sidebar.querySelector(".side-nav");
+    if (!toggle || !nav || toggle.dataset.ready === "true") return;
+    if (!nav.id) nav.id = "school-navigation";
+    toggle.dataset.ready = "true";
+    const setOpen = (open) => {
+      sidebar.classList.toggle("nav-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    };
+    toggle.addEventListener("click", () => setOpen(!sidebar.classList.contains("nav-open")));
+    nav.addEventListener("click", () => setOpen(false));
+    window.matchMedia("(min-width: 681px)").addEventListener("change", (event) => {
+      if (event.matches) setOpen(false);
+    });
+  });
+}
+
 function renderSidebar() {
   const currentPage = document.body.dataset.page;
   const root =
@@ -824,7 +844,8 @@ function renderSidebar() {
       <span class="brand-mark" aria-hidden="true"><img class="brand-crest" src="${root}school-crest.png" alt=""></span>
       <span class="brand-name">Y_Cohde Academy<small>ACADEMIC INSIGHTS</small></span>
     </a>
-    <nav class="side-nav" aria-label="Main navigation">
+    <button class="nav-toggle" type="button" aria-controls="school-navigation" aria-expanded="false" aria-label="Open navigation"><span class="nav-toggle-bars" aria-hidden="true"></span><span class="sr-only">Open navigation</span></button>
+    <nav class="side-nav" id="school-navigation" aria-label="Main navigation">
       ${links
         .map(
           (link) => `
@@ -840,6 +861,7 @@ function renderSidebar() {
       <div><strong>${escapeHTML(window.schoolUserProfile?.displayName || "School workspace")}</strong><small>${window.schoolUserProfile ? escapeHTML(window.schoolUserProfile.role === "teacher" ? "Teacher" : window.schoolUserProfile.role === "subjectTeacher" ? `${window.schoolUserProfile.subject} teacher` : "Class teacher") : "Academic management"}</small></div>
       ${window.schoolUserProfile ? '<button class="button button-secondary" id="school-sign-out" type="button">Sign out</button>' : ""}
     </div>`;
+  setupMobileNavigation();
   document.getElementById("school-sign-out")?.addEventListener("click", async () => {
     await supabase.auth.signOut();
     location.replace(`${root}login.html`);
@@ -2499,7 +2521,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     showSupabaseStatus("Could not verify your school account. Please sign in again.", true);
     return;
   }
-  if (document.body.dataset.page === "login") return;
+  if (document.body.dataset.page === "login") {
+    setupMobileNavigation();
+    return;
+  }
   if (document.getElementById("sidebar")) renderSidebar();
   setupStudents();
   window.addEventListener("storage", (event) => refreshDataViews(event.key));
