@@ -1666,3 +1666,46 @@ body[data-page="login"] .login-panel {
   body[data-page="login"] .login-layout { display: block; width: min(100%, 440px); }
   body[data-page="login"] .login-story { display: none; }
 }
+
+/* Futuristic school identity */
+.brand-name,
+.dashboard-brand-copy strong {
+  font-family: "Arial Narrow", "Segoe UI", sans-serif;
+  font-weight: 850;
+  letter-spacing: .9px;
+  text-transform: uppercase;
+}
+body:not([data-page="overview"]) .brand-name,
+body[data-page="overview"] .dashboard-brand-copy strong {
+  color: #f1fcff;
+  text-shadow: 0 0 6px rgba(80, 228, 255, .5), 0 0 18px rgba(80, 228, 255, .18);
+}
+body:not([data-page="overview"]) .brand-name small,
+body[data-page="overview"] .dashboard-brand-copy small {
+  color: #50e4ff;
+  font-weight: 750;
+  letter-spacing: 2px;
+  text-shadow: 0 0 9px rgba(80, 228, 255, .35);
+}
+.brand-name small::before,
+.dashboard-brand-copy small::before { color: #ffffff; content: "// "; opacity: .8; }
+
+@keyframes nav-toggle-shake {
+  0%, 86%, 100% { transform: translateX(0) rotate(0); }
+  88% { transform: translateX(-2px) rotate(-2deg); }
+  90% { transform: translateX(2px) rotate(2deg); }
+  92% { transform: translateX(-1px) rotate(-1deg); }
+  94% { transform: translateX(0) rotate(0); }
+}
+@media screen and (max-width: 680px) {
+  body:not([data-page="overview"]) .nav-toggle {
+    border-top-color: rgba(80, 228, 255, .45);
+    border-right: 2px solid #a78bfa;
+    border-bottom-color: rgba(167, 139, 250, .45);
+    border-left: 2px solid #50e4ff;
+    animation: nav-toggle-shake 5s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not([data-page="overview"]) .nav-toggle { animation: none; }
+}
