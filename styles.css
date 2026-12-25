@@ -1709,3 +1709,12 @@ body[data-page="overview"] .dashboard-brand-copy small {
 @media (prefers-reduced-motion: reduce) {
   body:not([data-page="overview"]) .nav-toggle { animation: none; }
 }
+
+/* Keep every page canvas white except the login experience. */
+body:not([data-page="login"]) {
+  color-scheme: light;
+  color: #302f4b;
+  background: #fff;
+}
+body:not([data-page="login"])::before,
+body:not([data-page="login"])::after { display: none; }
