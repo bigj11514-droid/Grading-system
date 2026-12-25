@@ -1718,3 +1718,23 @@ body:not([data-page="login"]) {
 }
 body:not([data-page="login"])::before,
 body:not([data-page="login"])::after { display: none; }
+
+/* Make Sign in the navigation call to action. */
+body:not([data-page="overview"]) .nav-link[href$="login.html"] {
+  color: #06131d;
+  background: linear-gradient(105deg, #50e4ff 0%, #d7fcff 48%, #a78bfa 100%);
+  border: 1px solid rgba(255, 255, 255, .7);
+  border-left: 2px solid #50e4ff;
+  border-right: 2px solid #a78bfa;
+  box-shadow: 0 0 14px rgba(80, 228, 255, .32), 0 5px 18px rgba(7, 20, 35, .25);
+  font-weight: 800;
+}
+body:not([data-page="overview"]) .nav-link[href$="login.html"]:hover,
+body:not([data-page="overview"]) .nav-link[href$="login.html"].active {
+  color: #06131d;
+  background: linear-gradient(105deg, #8cf2ff 0%, #ffffff 48%, #c2b0ff 100%);
+  border-left-color: #ffffff;
+  border-right-color: #50e4ff;
+  box-shadow: 0 0 22px rgba(80, 228, 255, .58), 0 7px 22px rgba(7, 20, 35, .3);
+  transform: translateY(-1px);
+}
