@@ -1719,6 +1719,71 @@ body:not([data-page="login"]) {
 body:not([data-page="login"])::before,
 body:not([data-page="login"])::after { display: none; }
 
+/* Premium light surfaces without changing the page structure. */
+body:not([data-page="login"]) .panel,
+body:not([data-page="login"]) .stat-card,
+body:not([data-page="login"]) .analytics-card,
+body:not([data-page="login"]) .dashboard-filters,
+body:not([data-page="login"]) .performer-card,
+body:not([data-page="login"]) .student-details-dialog,
+body:not([data-page="login"]) .dashboard-popover,
+body:not([data-page="login"]) .ranking-block {
+  color: #17283d;
+  background: #fff;
+  border-color: #e5edf4;
+  box-shadow: 0 16px 38px rgba(20, 48, 78, .08), 0 2px 8px rgba(20, 48, 78, .035);
+}
+body:not([data-page="login"]) h1,
+body:not([data-page="login"]) h2,
+body:not([data-page="login"]) h3 {
+  color: #102238;
+  text-shadow: none;
+}
+body:not([data-page="login"]) .page-subtitle,
+body:not([data-page="login"]) .panel-subtitle { color: #697b90; }
+body:not([data-page="login"]) .panel-heading { border-color: #edf2f6; }
+body:not([data-page="login"]) .field input,
+body:not([data-page="login"]) .field select,
+body:not([data-page="login"]) .filter-field select,
+body:not([data-page="login"]) .search-field input,
+body:not([data-page="login"]) .teacher-table input {
+  color: #17283d;
+  background: #fff;
+  border-color: #d9e4ed;
+  box-shadow: 0 3px 10px rgba(20, 48, 78, .035);
+}
+body:not([data-page="login"]) .field input:focus,
+body:not([data-page="login"]) .field select:focus,
+body:not([data-page="login"]) .filter-field select:focus,
+body:not([data-page="login"]) .search-field input:focus,
+body:not([data-page="login"]) .teacher-table input:focus {
+  border-color: #50cfe5;
+  box-shadow: 0 0 0 4px rgba(80, 228, 255, .14), 0 5px 15px rgba(20, 48, 78, .06);
+}
+body:not([data-page="login"]) .button-primary {
+  color: #fff;
+  background: linear-gradient(135deg, #0799b5, #2563c7);
+  border-color: transparent;
+  box-shadow: 0 9px 20px rgba(24, 116, 183, .24), inset 0 1px rgba(255, 255, 255, .28);
+}
+body:not([data-page="login"]) .button-primary:hover {
+  background: linear-gradient(135deg, #08abc6, #315fd4);
+  box-shadow: 0 12px 26px rgba(24, 116, 183, .3), inset 0 1px rgba(255, 255, 255, .35);
+}
+body[data-page="overview"] .dashboard-welcome h1,
+body[data-page="overview"] .analytics-card-heading h2,
+body[data-page="overview"] .dashboard-section-heading h2,
+body[data-page="overview"] .kpi-content > strong,
+body[data-page="overview"] .performer-name strong,
+body[data-page="overview"] .student-card-name,
+body[data-page="overview"] .subject-score > strong { color: #102238; }
+body[data-page="overview"] .analytics-card-heading p,
+body[data-page="overview"] .dashboard-section-heading p,
+body[data-page="overview"] .kpi-content small,
+body[data-page="overview"] .performer-name small,
+body[data-page="overview"] .student-card-class { color: #697b90; }
+body:not([data-page="login"]) tbody tr:hover { background: #f5fbfd; }
+
 /* Make Sign in the navigation call to action. */
 body:not([data-page="overview"]) .nav-link[href$="login.html"] {
   color: #06131d;
