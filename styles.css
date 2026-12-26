@@ -1832,6 +1832,14 @@ body[data-page="login"] .login-submit {
 body[data-page="login"] .login-submit:hover { transform: translateY(-2px); }
 body[data-page="login"] .login-home-link { font-weight: 750; text-shadow: 0 0 12px rgba(80, 228, 255, .2); }
 
+body:not([data-page="overview"]) .brand-name small,
+body[data-page="overview"] .dashboard-brand-copy small {
+  font-size: 8px;
+  letter-spacing: 1.25px;
+}
+.brand-name small::before,
+.dashboard-brand-copy small::before { content: none; }
+
 /* Responsive safety pass: keep compact navigation from changing page height. */
 html { overflow-x: hidden; }
 img { max-width: 100%; }
